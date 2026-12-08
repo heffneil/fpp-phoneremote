@@ -1,0 +1,184 @@
+# fpp-phoneremote
+
+A big-button remote for your phone, for the show FPP is playing.
+
+It lists the playlist by song name, lights the song that is on, and keeps
+**Previous**, **Next**, **Stop** and **Volume** under your thumb. Tap any song to
+jump to it and the show carries on from there. One screen, no menus, dark so it
+does not blind you in the yard.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/list.png" width="260" alt="The playlist as a list of song names: the song that is playing is lit with a progress bar and the time left, songs already played are dimmed, and Previous, Next, Stop and Volume sit in a bar along the bottom."><br>
+      <sub><b>The show.</b> The current song is lit, played songs are dimmed.</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/jump.png" width="260" alt="Tapping a song opens a sheet that names it, says the song playing now will be stopped and the show will carry on from there, with a Play this now button and a Cancel button."><br>
+      <sub><b>Tap a song</b> to jump to it. A sheet asks first.</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/stop.png" width="260" alt="The Stop sheet offers Stop after this song, Stop after this loop, and Stop now, which has to be pressed and held for one second."><br>
+      <sub><b>Stop three ways.</b> Stop now needs a one-second hold.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/volume.png" width="260" alt="The Volume sheet with large minus and plus buttons around the current level, 43 percent."><br>
+      <sub><b>Volume</b> with big minus and plus buttons.</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/playlists.png" width="260" alt="The playlist picker lists the playlists, marks the one that is playing, and has a Repeat switch and a Restart button that says it runs until you stop it."><br>
+      <sub><b>Pick a playlist.</b> The button says what Start will do.</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/idle.png" width="260" alt="With nothing playing the page shows one large Start button for the playlist, a note that it runs until you stop it, and the next scheduled playlist."><br>
+      <sub><b>Nothing playing.</b> One big Start button, and what is scheduled next.</sub>
+    </td>
+  </tr>
+</table>
+
+*The page on a phone-sized screen, running against the simulator in `dev/`, so the
+songs and playlists are sample data rather than a real show. The pictures live on
+the `screenshots` branch, not on `master`: FPP installs a plugin with
+`git clone --single-branch`, so pictures kept on `master` would be copied onto
+every player for nothing.*
+
+## What it gives you
+
+- **The playlist as a list of names.** The current song is lit, songs already
+  played are dimmed, and the list keeps the current song in view. The file
+  extension and any vendor tag repeated on every name are dropped. Entries that
+  are not songs (commands, pauses) are not listed.
+- **Now playing**: the song, the time left, a progress bar, and the state
+  (Playing, Stopping after this song, Stopping after this loop, Idle, Offline).
+- **A fixed bottom bar**: Previous, Next, Stop, Volume.
+- **Stop with three choices** — after this song, after this loop, or now. *Stop
+  now* has to be pressed and held for a second, so it cannot be tapped by
+  accident.
+- **Tap a song to jump to it**, behind a confirm sheet that names the song. The
+  sheet warns if a stop is waiting, or if the song is in the playlist's ending.
+  A couple of seconds after a jump the page checks that the right song came on and
+  says so if not.
+- **Pick another playlist** from the name in the header, with a Repeat switch. The
+  Start button says what it will do: *Runs until you stop it* or *Plays once, then
+  stops*.
+- **An idle screen** with a big Start button for the playlist you used last and
+  the next scheduled one.
+- Honours two FPP settings: *Protect UI-Started Playlists from Schedule Override*
+  and *Disable Volume Slider*.
+
+There is no Pause button.
+
+## Installing
+
+FPP's Plugin Manager, or by hand into `<mediadir>/plugins/`. Requires **FPP 10**.
+
+Then **Status/Control → Phone Remote** shows the address to open and how to put the
+remote on a phone's home screen. The remote itself is at:
+
+```
+http://<your player>/plugin.php?plugin=fpp-phoneremote&page=remote.php&nopage=1
+```
+
+The phone has to be on the same network as the player. Nothing is installed on the
+phone: it is a web page, and *Add to Home Screen* makes it open full screen.
+
+## How it works
+
+The page is plain HTML, CSS and JavaScript, with no outside scripts, fonts or
+images. It polls FPP's own API once a second (backing off when the player does not
+answer, and stopping while the page is hidden), and sends the same commands the
+Status page sends:
+
+| What | Request |
+|---|---|
+| status | `GET api/fppd/status` |
+| playlists | `GET api/playlists`, `GET api/playlist/<name>` |
+| previous / next | `GET api/command/Prev Playlist Item`, `GET api/command/Next Playlist Item` |
+| stop | `GET api/playlists/stopgracefully`, `…/stopgracefullyafterloop`, `…/stop` |
+| volume | `POST api/system/volume` |
+| start, and jump | `POST api/command` with `Start Playlist At Item` |
+
+### Jumping, and why it is careful
+
+A jump is `Start Playlist At Item`. FPP treats that as a move *within* the running
+playlist only if it is the same playlist **and the repeat setting passed matches
+the one the playlist is running with**; otherwise it stops and reloads the
+playlist as a fresh, manual start. So the page always passes the live repeat
+setting back, and it reads the status again immediately before sending.
+
+The position it sends is worked out from FPP's own numbering, which is not the
+row number on the screen. FPP counts every entry in the playlist, songs or not,
+including commands, pauses and disabled entries; a playlist nested inside another
+is expanded in place; and a playlist started at an item has everything before that
+item cut off the front. The page rebuilds the same list, checks that the song FPP
+reports at the position it computed is the one it expects, and refuses to jump
+(and refreshes the list) if it does not match.
+
+Tap-to-jump is switched off for playlists that play in random order, and for a
+playlist that nests another one the page cannot read.
+
+A playlist started from this page is a manual start and has no scheduled end.
+
+### Status of the jump
+
+The jump logic follows FPP's source (`PlaylistCommands.cpp`, `Playlist.cpp`,
+`Player.cpp`), is covered by unit tests, and has been exercised against a
+simulated player. **It has not yet been run against a real player**, and the
+following are worth watching the first time:
+
+- that a jump during a scheduled playlist leaves the schedule's end time alone;
+- that a stop which the *schedule* asked for is still honoured after a jump;
+- how the scheduler treats a playlist started by hand over a scheduled one.
+
+Try it on a spare player in player mode, on a quiet evening, before relying on it
+in a show.
+
+## Development
+
+No build step, no dependencies. Needs Node (for the tests) and PHP (for the
+simulator).
+
+```bash
+npm test
+```
+
+runs the unit tests (Node's built-in runner). The logic that decides what the
+buttons do lives in `assets/lib.js`, with no DOM, so it is tested directly;
+`assets/app.js` is the DOM glue around it.
+
+To see the page without a player, run the simulator:
+
+```bash
+php -S 127.0.0.1:8150 dev/mock-fpp.php
+```
+
+and open `http://127.0.0.1:8150/plugin.php?plugin=fpp-phoneremote&page=remote.php&nopage=1`.
+It emulates `plugin.php`, the FPP API calls above, and a player that plays through
+a playlist, applying FPP's jump rules, so a jump moves the show in it. Control
+routes let you change the situation:
+
+| Route | Does |
+|---|---|
+| `/scenario?name=playing` | `playing`, `idle`, `stopping`, `random`, `hostile`, `trimmed` |
+| `/tick?seconds=30` | advance the simulated clock |
+| `/settings?UIStartedPlaylistsProtected=1&disableAudioVolumeSlider=1` | change the FPP settings |
+| `/down?on=1` | make the player's API answer 503, to see the page cope |
+| `/requests` | what the page has sent |
+| `/reset` | back to idle, with an empty log and the default settings |
+
+`dev/make-icons.py` draws `icon.png` and `assets/icon-180.png` (standard library
+only: `python3 -I dev/make-icons.py`).
+
+## Privacy
+
+Nothing leaves your network. The page talks only to the player it was loaded from.
+The phone's browser remembers the last playlist you picked and your Repeat choice
+in its own storage; nothing is stored on the player. The `privacy` block in
+`pluginInfo.json` says the same.
+
+## License
+
+Copyright &copy; 2026 heffneil. GNU General Public License, version 2, the same as
+Falcon Player itself. See `LICENSE`. No warranty of any kind.

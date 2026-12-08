@@ -1,0 +1,29 @@
+{
+	"repoName": "fpp-phoneremote",
+	"name": "Phone Remote",
+	"author": "heffneil",
+	"description": "A big-button remote for your phone. Shows the playlist that is playing as a plain list of song names, highlights the song that is on, and puts Previous, Next, Stop and Volume under your thumb. Tap any song to jump to it while the show carries on from there, pick a different playlist, and stop the show after this song, after this loop, or right now (press and hold). It is one screen with no menus.",
+	"homeURL": "https://github.com/heffneil/fpp-phoneremote",
+	"srcURL": "https://github.com/heffneil/fpp-phoneremote.git",
+	"bugURL": "https://github.com/heffneil/fpp-phoneremote/issues",
+	"iconURL": "https://raw.githubusercontent.com/heffneil/fpp-phoneremote/master/icon.png",
+	"allowUpdates": 1,
+	"privacy": {
+		"summary": "Nothing leaves your device. The page talks only to the FPP player it was loaded from, using FPP's own API, and loads no outside scripts, fonts or images.",
+		"sends": [],
+		"collects": [],
+		"sensors": [],
+		"remoteAccess": "none",
+		"systemChanges": [],
+		"closedCode": false,
+		"other": "The phone's browser remembers the last playlist you picked and your repeat choice in its own localStorage. Nothing is stored on the FPP player. Playlists are started and stopped, and the volume changed, only when you tap those controls, using the same FPP commands as the Player Status page."
+	},
+	"versions": [
+		{
+			"minFPPVersion": "10.0",
+			"maxFPPVersion": "0",
+			"branch": "master",
+			"sha": ""
+		}
+	]
+}
