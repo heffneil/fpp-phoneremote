@@ -74,8 +74,9 @@ There is no Pause button.
 
 FPP's Plugin Manager, or by hand into `<mediadir>/plugins/`. Requires **FPP 10**.
 
-Then **Status/Control → Phone Remote** shows the address to open and how to put the
-remote on a phone's home screen. The remote itself is at:
+Then **Status/Control → Phone Remote** (under *Plugins*, at the bottom of that menu)
+opens the remote. **Help → Phone Remote - Help** shows the address to open on a phone
+and how to put the remote on its home screen. The remote itself is at:
 
 ```
 http://<your player>/plugin.php?plugin=fpp-phoneremote&page=remote.php&nopage=1
@@ -83,6 +84,9 @@ http://<your player>/plugin.php?plugin=fpp-phoneremote&page=remote.php&nopage=1
 
 The phone has to be on the same network as the player. Nothing is installed on the
 phone: it is a web page, and *Add to Home Screen* makes it open full screen.
+
+FPP gives a plugin no way to put a button on the Status/Control page itself, only in
+its menus, so the menu entry is as close to it as a plugin can get.
 
 ## How it works
 
@@ -138,7 +142,7 @@ in a show.
 ## Development
 
 No build step, no dependencies. Needs Node (for the tests) and PHP (for the
-simulator).
+simulator, and for the menu tests, which are skipped without it).
 
 ```bash
 npm test
@@ -146,7 +150,9 @@ npm test
 
 runs the unit tests (Node's built-in runner). The logic that decides what the
 buttons do lives in `assets/lib.js`, with no DOM, so it is tested directly;
-`assets/app.js` is the DOM glue around it.
+`assets/app.js` is the DOM glue around it. `tests/menu.test.js` runs `menu.inc`
+through FPP's own menu function (a copy is in `tests/fixtures/`), because FPP
+shows a plugin in its menus only if `menu.inc` prints the entry.
 
 To see the page without a player, run the simulator:
 

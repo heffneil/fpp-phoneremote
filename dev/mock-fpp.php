@@ -30,6 +30,17 @@
  *   /down?on=1                     make /api answer 503, to see the page cope
  */
 
+namespace PhoneRemoteMock;
+
+// FPP serves any PHP file in a plugin as a page, and installs the whole repository,
+// so this file is reachable on a real player. It runs only under PHP's own built-in
+// server, as above. The namespace is for the functions below: PHP declares them
+// before it runs anything, so the check cannot stop that, but in their own namespace
+// they cannot collide with FPP's.
+if (PHP_SAPI !== 'cli-server') {
+    return;
+}
+
 $ROOT = dirname(__DIR__);
 $STATE_DIR = __DIR__ . '/.state';
 @mkdir($STATE_DIR . '/plugins', 0777, true);

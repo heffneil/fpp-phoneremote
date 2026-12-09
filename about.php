@@ -1,8 +1,10 @@
 <?php
 /**
- * Help / about page. One 'status' menu entry per guideline #9.1 (see menu.inc),
- * so the address to open, how to put the remote on a home screen, what each control
- * does and the limits all live here. The remote itself is remote.php.
+ * Help / about page: the 'help' menu entry (see menu.inc, one entry per area by
+ * guideline #9.1), so the address to open, how to put the remote on a home screen,
+ * what each control does and the limits all live here. The remote itself is
+ * remote.php, which is the 'status' entry. remote.php also shows this page when FPP
+ * opens it inside its own page frame.
  */
 $prRemote = 'plugin.php?plugin=fpp-phoneremote&page=remote.php&nopage=1';
 $prRemoteHref = htmlspecialchars($prRemote, ENT_QUOTES, 'UTF-8');

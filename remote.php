@@ -11,6 +11,15 @@
  * thing PHP adds is two FPP settings the page honours.
  */
 
+// Without nopage=1, FPP has already printed its own page around this one (its menus,
+// a heading). That happens when the Plugins page opens the plugin, and the remote is
+// a whole page of its own, so printing it here would nest one page inside another.
+// Show the page that explains the remote instead, with the button that opens it.
+if (!isset($_GET['nopage'])) {
+    include __DIR__ . '/about.php';
+    return;
+}
+
 $prPlugin = 'fpp-phoneremote';
 $prAsset = function ($path) use ($prPlugin) {
     return htmlspecialchars('plugin.php?plugin=' . $prPlugin . '&file=' . $path . '&nopage=1', ENT_QUOTES, 'UTF-8');
