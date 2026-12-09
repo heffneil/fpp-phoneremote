@@ -8,6 +8,7 @@
 	"bugURL": "https://github.com/heffneil/fpp-phoneremote/issues",
 	"iconURL": "https://raw.githubusercontent.com/heffneil/fpp-phoneremote/master/icon.png",
 	"allowUpdates": 1,
+	"releaseNotesStyle": "gitHistory",
 	"privacy": {
 		"summary": "Nothing leaves your device. The page talks only to the FPP player it was loaded from, using FPP's own API, and loads no outside scripts, fonts or images.",
 		"sends": [],
