@@ -16,7 +16,8 @@ $prRemoteHref = htmlspecialchars($prRemote, ENT_QUOTES, 'UTF-8');
     A big-button remote for the show that is playing. It lists the playlist by song name,
     highlights the song that is on, and keeps Previous, Next, Stop and Volume under your
     thumb. It is one screen with no menus, made to be used one-handed in the dark, standing
-    in the yard.
+    in the yard. It follows the phone's light or dark setting: set the phone to dark (or to
+    switch at sunset) and the remote will not blind you.
   </p>
 
   <h3>Open it on your phone</h3>

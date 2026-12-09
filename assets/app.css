@@ -1,6 +1,13 @@
-/* Phone Remote: dark, big targets, one screen. Colours follow the approved mockups. */
+/* Phone Remote: big targets, one screen. Dark is the original look and the default;
+   the phone's light setting gets the light palette below.
+
+   Every colour is a variable defined in one of the two palettes and nowhere else, so
+   a colour cannot be right in one theme and forgotten in the other. tests/theme.test.js
+   checks that the palettes match, that no rule writes a colour directly, and that the
+   text stays readable in both. */
 
 :root {
+    color-scheme: dark;
     --bg: #15171b;
     --surface: #1b1e24;
     --raised: #262a32;
@@ -21,8 +28,72 @@
     --red-dot: #e24b4a;
     --amber: #ef9f27;
     --sheet: #1f232a;
+    --track: #2a2f38;
+    --row-press: #20242b;
+    --row-current: #2b3039;
+    --row-current-text: #ffffff;
+    --controls-line: #2d323b;
+    --notice-text: #f3d29a;
+    --notice-bg: rgba(239, 159, 39, 0.1);
+    --notice-line: rgba(239, 159, 39, 0.35);
+    --toggle-off: #3a404b;
+    --toggle-knob: #ffffff;
+    --toast: #323844;
+    --toast-text: #e8eaed;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --shadow-pill: rgba(0, 0, 0, 0.45);
+    --press-ctl: brightness(1.25);
+    --press-btn: brightness(1.2);
+    --status-bg: #15171b;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The phone is set to light. Every value above is set again here, so nothing is left
+   dark by accident. */
+@media (prefers-color-scheme: light) {
+    :root {
+        color-scheme: light;
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --raised: #e6e9ee;
+        --line: #dfe2e8;
+        --line-strong: #c3c9d3;
+        --text: #1a1d23;
+        --muted: #565d66;
+        --row: #2e333b;
+        --played: #6a717b;
+        --teal: #0b7a5e;
+        --blue-bg: #dbe8f8;
+        --blue-line: #2f6fb8;
+        --blue-text: #0a3a6e;
+        --red-bg: #fbe4e4;
+        --red-line: #c24141;
+        --red-text: #7c1717;
+        --red-hot: #f1b5b5;
+        --red-dot: #c62f2f;
+        --amber: #8a5300;
+        --sheet: #ffffff;
+        --track: #d5dae1;
+        --row-press: #e9ecf1;
+        --row-current: #e1e9f4;
+        --row-current-text: #101419;
+        --controls-line: #dfe2e8;
+        --notice-text: #6b4300;
+        --notice-bg: rgba(239, 159, 39, 0.16);
+        --notice-line: rgba(176, 106, 0, 0.45);
+        --toggle-off: #aab1bc;
+        --toggle-knob: #ffffff;
+        --toast: #2d323b;
+        --toast-text: #f1f3f5;
+        --scrim: rgba(20, 24, 30, 0.45);
+        --shadow: rgba(20, 30, 50, 0.22);
+        --shadow-pill: rgba(20, 30, 50, 0.22);
+        --press-ctl: brightness(0.93);
+        --press-btn: brightness(0.94);
+        --status-bg: #15171b;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -35,6 +106,21 @@ html, body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
+}
+
+/* A home-screen app on iOS draws its status bar (clock, battery: always white) over the
+   page. On a light page that would vanish, so the strip the bar covers keeps a dark
+   colour of its own. Wherever there is no such bar the safe area is 0 and so is this. */
+body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top);
+    background: var(--status-bg);
+    pointer-events: none;
+    z-index: 30;
 }
 
 button {
@@ -171,7 +257,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .bar {
     height: 6px;
     border-radius: 3px;
-    background: #2a2f38;
+    background: var(--track);
     margin-top: 8px;
     overflow: hidden;
 }
@@ -231,11 +317,11 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     overflow: hidden;
     overflow-wrap: anywhere;
 }
-.row:active { background: #20242b; }
+.row:active { background: var(--row-press); }
 .row.played { color: var(--played); }
 .row.current {
-    background: #2b3039;
-    color: #fff;
+    background: var(--row-current);
+    color: var(--row-current-text);
     font-weight: 500;
     border-left-color: var(--blue-line);
 }
@@ -244,8 +330,8 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .row.picked {
     position: relative;
     z-index: 12;
-    background: #2b3039;
-    color: #fff;
+    background: var(--row-current);
+    color: var(--row-current-text);
     font-weight: 500;
     border-left-color: var(--blue-line);
 }
@@ -280,7 +366,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     color: var(--blue-text);
     font-size: 14px;
     white-space: nowrap;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 14px var(--shadow-pill);
     z-index: 2;
 }
 .now-pill .ic { font-size: 16px; }
@@ -342,7 +428,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     gap: 8px;
     padding: 10px 12px calc(12px + var(--safe-bottom));
     background: var(--surface);
-    border-top: 1px solid #2d323b;
+    border-top: 1px solid var(--controls-line);
 }
 .controls.no-volume { grid-template-columns: repeat(3, 1fr); }
 
@@ -361,7 +447,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     text-align: center;
 }
 .ctl .ic { font-size: 26px; }
-.ctl:active:not(:disabled) { filter: brightness(1.25); }
+.ctl:active:not(:disabled) { filter: var(--press-ctl); }
 .ctl:disabled { opacity: 0.4; }
 .ctl.stop {
     background: var(--red-bg);
@@ -374,7 +460,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .scrim {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--scrim);
     z-index: 10;
 }
 .sheet {
@@ -390,7 +476,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     padding: 18px 14px calc(14px + var(--safe-bottom));
     background: var(--sheet);
     border-radius: 22px 22px 0 0;
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 -8px 30px var(--shadow);
     animation: rise 0.18s ease-out;
 }
 @keyframes rise {
@@ -409,9 +495,9 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .sheet-notice {
     font-size: 14px;
     line-height: 1.45;
-    color: #f3d29a;
-    background: rgba(239, 159, 39, 0.1);
-    border: 1px solid rgba(239, 159, 39, 0.35);
+    color: var(--notice-text);
+    background: var(--notice-bg);
+    border: 1px solid var(--notice-line);
     border-radius: 12px;
     padding: 10px 12px;
 }
@@ -436,7 +522,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 }
 .btn .sub { font-size: 13px; font-weight: 400; color: var(--muted); }
 .btn.row-style { flex-direction: row; gap: 8px; }
-.btn:active:not(:disabled) { filter: brightness(1.2); }
+.btn:active:not(:disabled) { filter: var(--press-btn); }
 .btn:disabled { opacity: 0.45; }
 .btn.primary {
     background: var(--blue-bg);
@@ -514,7 +600,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 }
 .pick span { overflow-wrap: anywhere; }
 .pick .tag { font-size: 12px; color: var(--muted); flex: none; }
-.pick.chosen { background: #2b3039; font-weight: 500; box-shadow: inset 3px 0 0 var(--blue-line); }
+.pick.chosen { background: var(--row-current); font-weight: 500; box-shadow: inset 3px 0 0 var(--blue-line); }
 .picker-empty { padding: 18px 14px; color: var(--muted); font-size: 14px; }
 
 .switch {
@@ -529,7 +615,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     width: 46px;
     height: 28px;
     border-radius: 14px;
-    background: #3a404b;
+    background: var(--toggle-off);
     position: relative;
     flex: none;
 }
@@ -541,7 +627,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--toggle-knob);
     transition: transform 0.15s;
 }
 .switch[aria-checked="true"] .toggle { background: var(--teal); }
@@ -557,12 +643,12 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     z-index: 20;
     padding: 12px 14px;
     border-radius: 12px;
-    background: #323844;
+    background: var(--toast);
     border: 1px solid var(--line-strong);
-    color: var(--text);
+    color: var(--toast-text);
     font-size: 14px;
     line-height: 1.35;
     text-align: center;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 6px 20px var(--shadow);
     overflow-wrap: anywhere;
 }

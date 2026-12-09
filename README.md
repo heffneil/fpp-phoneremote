@@ -4,8 +4,9 @@ A big-button remote for your phone, for the show FPP is playing.
 
 It lists the playlist by song name, lights the song that is on, and keeps
 **Previous**, **Next**, **Stop** and **Volume** under your thumb. Tap any song to
-jump to it and the show carries on from there. One screen, no menus, dark so it
-does not blind you in the yard.
+jump to it and the show carries on from there. One screen, no menus. It follows
+your phone's light or dark setting, so a phone set to dark does not blind you in
+the yard.
 
 <table>
   <tr>
@@ -38,8 +39,8 @@ does not blind you in the yard.
   </tr>
 </table>
 
-*The page on a phone-sized screen, running against the simulator in `dev/`, so the
-songs and playlists are sample data rather than a real show. The pictures live on
+*The page on a phone-sized screen in its dark look, running against the simulator in
+`dev/`, so the songs and playlists are sample data rather than a real show. The pictures live on
 the `screenshots` branch, not on `master`: FPP installs a plugin with
 `git clone --single-branch`, so pictures kept on `master` would be copied onto
 every player for nothing.*
@@ -53,6 +54,10 @@ every player for nothing.*
 - **Now playing**: the song, the time left, a progress bar, and the state
   (Playing, Stopping after this song, Stopping after this loop, Idle, Offline).
 - **A fixed bottom bar**: Previous, Next, Stop, Volume.
+- **Light or dark, to match the phone.** The page follows the phone's own light or
+  dark setting and changes when the setting does (a phone set to switch at sunset
+  gets both). The colours for text and controls are held to readable contrast in
+  both by the tests.
 - **Stop with three choices** — after this song, after this loop, or now. *Stop
   now* has to be pressed and held for a second, so it cannot be tapped by
   accident.
@@ -84,8 +89,9 @@ or later.
 - **FPP 10.5** and the **nightly** build (`10.x-master-3470`), 2026-12-09, in FPP's
   official Docker images: the menu entries and Help page, starting a playlist,
   Previous, Next, tap-to-jump, all three Stop choices, switching playlists and
-  Volume. Docker is not a supported FPP platform and has no lights or sound, so
-  those were not exercised there.
+  Volume, with the page looked at in both its dark and its light look (a desktop
+  browser set to each). Docker is not a supported FPP platform and has no lights
+  or sound, so those were not exercised there.
 
 Then **Status/Control → Phone Remote** (under *Plugins*, at the bottom of that menu)
 opens the remote. **Help → Phone Remote - Help** shows the address to open on a phone
@@ -175,6 +181,9 @@ buttons do lives in `assets/lib.js`, with no DOM, so it is tested directly;
 `assets/app.js` is the DOM glue around it. `tests/menu.test.js` runs `menu.inc`
 through FPP's own menu function (a copy is in `tests/fixtures/`), because FPP
 shows a plugin in its menus only if `menu.inc` prints the entry.
+`tests/theme.test.js` checks that the light and dark colour sets cover the same
+names, that no colour is written outside them, and that every pair of text and
+background, and of control and its background, is readable in both.
 
 To see the page without a player, run the simulator:
 
