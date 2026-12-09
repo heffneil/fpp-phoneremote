@@ -73,7 +73,19 @@ There is no Pause button.
 ## Installing
 
 FPP's Plugin Manager, or by hand into `<mediadir>/plugins/`. Requires **FPP 10**
-(written for, and run on, 10.4).
+or later.
+
+**Tested on**
+
+- **FPP 10.4**, a real show player, 2026-12-08: start, Next, tap-to-jump and Stop,
+  with the lights and music running. That was before Stop, Previous and Next were
+  changed to POST requests (FPP's own docs say POST has been accepted for them
+  since 10.3).
+- **FPP 10.5** and the **nightly** build (`10.x-master-3470`), 2026-12-09, in FPP's
+  official Docker images: the menu entries and Help page, starting a playlist,
+  Previous, Next, tap-to-jump, all three Stop choices, switching playlists and
+  Volume. Docker is not a supported FPP platform and has no lights or sound, so
+  those were not exercised there.
 
 Then **Status/Control → Phone Remote** (under *Plugins*, at the bottom of that menu)
 opens the remote. **Help → Phone Remote - Help** shows the address to open on a phone
@@ -138,8 +150,9 @@ The jump logic follows FPP's source (`PlaylistCommands.cpp`, `Playlist.cpp`,
 `Player.cpp`), is covered by unit tests, and has been exercised against a
 simulated player. It has also been run on a real player (FPP 10.4, 2026-12-08):
 each jump landed on the song at the position the page worked out, as fppd's log
-shows, and the music switched at once. Still unchecked, and worth watching the
-first time:
+shows, and the music switched at once. On FPP 10.5 and the nightly (in Docker,
+2026-12-09) a jump to the fourth song of a six-song playlist landed on it. Still
+unchecked, and worth watching the first time:
 
 - that a jump during a scheduled playlist leaves the schedule's end time alone;
 - that a stop which the *schedule* asked for is still honoured after a jump;
