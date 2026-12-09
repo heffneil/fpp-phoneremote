@@ -129,6 +129,11 @@ since 10.3, and FPP 11 will answer a GET to them with 405 (FPP's own
 if one answers a stop with 404 or 405, the page sends that same stop once more as a
 GET. Nothing else is ever retried.
 
+FPP serves a plugin's files through `plugin.php` with a one-year cache, so the page
+asks for its own stylesheet, scripts and icon with a short fingerprint of each file
+on the address (`&v=…`). When a file changes its address changes, and a phone that
+has the remote cached picks up the new one the next time the page opens.
+
 ### Jumping, and why it is careful
 
 A jump is `Start Playlist At Item`. FPP treats that as a move *within* the running

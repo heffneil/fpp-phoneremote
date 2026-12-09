@@ -21,8 +21,14 @@ if (!isset($_GET['nopage'])) {
 }
 
 $prPlugin = 'fpp-phoneremote';
+// FPP serves a plugin's files with "Cache-Control: max-age=31536000" (a year), and a file's
+// address never changes, so a phone that has the remote cached would keep the CSS and
+// JavaScript it first loaded, whatever the plugin is updated to. A short fingerprint of the
+// file's content in the address makes an updated file a new address.
 $prAsset = function ($path) use ($prPlugin) {
-    return htmlspecialchars('plugin.php?plugin=' . $prPlugin . '&file=' . $path . '&nopage=1', ENT_QUOTES, 'UTF-8');
+    $sum = @md5_file(__DIR__ . '/' . $path);
+    $stamp = $sum === false ? '' : '&v=' . substr($sum, 0, 10);
+    return htmlspecialchars('plugin.php?plugin=' . $prPlugin . '&file=' . $path . '&nopage=1' . $stamp, ENT_QUOTES, 'UTF-8');
 };
 
 $prSettings = [];
