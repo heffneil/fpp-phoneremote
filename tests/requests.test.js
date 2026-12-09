@@ -9,10 +9,27 @@ const { show, view } = require('./fixtures.js');
 
 // ---- stop, previous, next ------------------------------------------------------
 
-test('stopRequest sends each stop choice to its own FPP route', () => {
-    assert.deepEqual(lib.stopRequest('song'), { method: 'GET', url: 'api/playlists/stopgracefully' });
-    assert.deepEqual(lib.stopRequest('loop'), { method: 'GET', url: 'api/playlists/stopgracefullyafterloop' });
-    assert.deepEqual(lib.stopRequest('now'), { method: 'GET', url: 'api/playlists/stop' });
+// FPP 11 will answer a GET to any route that changes state with 405 (FPP's
+// docs/DEPRECATED.md), and has accepted POST on all of them since 10.3. So every
+// request here that changes anything is a POST; an FPP older than 10.3 does not
+// know the POST form of the stop routes, so those carry a GET to retry with.
+
+test('stopRequest posts each stop choice to its own FPP route, with a GET to retry with on an FPP older than 10.3', () => {
+    assert.deepEqual(lib.stopRequest('song'), {
+        method: 'POST',
+        url: 'api/playlists/stopgracefully',
+        fallback: { method: 'GET', url: 'api/playlists/stopgracefully' }
+    });
+    assert.deepEqual(lib.stopRequest('loop'), {
+        method: 'POST',
+        url: 'api/playlists/stopgracefullyafterloop',
+        fallback: { method: 'GET', url: 'api/playlists/stopgracefullyafterloop' }
+    });
+    assert.deepEqual(lib.stopRequest('now'), {
+        method: 'POST',
+        url: 'api/playlists/stop',
+        fallback: { method: 'GET', url: 'api/playlists/stop' }
+    });
 });
 
 test('stopRequest never falls back to a hard stop for a choice it does not know', () => {
@@ -20,9 +37,90 @@ test('stopRequest never falls back to a hard stop for a choice it does not know'
     assert.equal(lib.stopRequest(undefined), null);
 });
 
-test('prevRequest and nextRequest call the FPP commands, with the spaces encoded', () => {
-    assert.deepEqual(lib.prevRequest(), { method: 'GET', url: 'api/command/Prev%20Playlist%20Item' });
-    assert.deepEqual(lib.nextRequest(), { method: 'GET', url: 'api/command/Next%20Playlist%20Item' });
+test('prevRequest and nextRequest post the FPP commands, with no arguments', () => {
+    assert.deepEqual(lib.prevRequest(), { method: 'POST', url: 'api/command', body: { command: 'Prev Playlist Item', args: [] } });
+    assert.deepEqual(lib.nextRequest(), { method: 'POST', url: 'api/command', body: { command: 'Next Playlist Item', args: [] } });
+});
+
+test('every request that changes anything is a POST, so FPP 11 accepts it', () => {
+    const songs = lib.buildSongList(show());
+    const jump = lib.jumpRequest(view(), songs, songs.songs.find((s) => s.label === 'Frost'), false);
+    assert.equal(jump.ok, true);
+    const requests = {
+        'stop after this song': lib.stopRequest('song'),
+        'stop after this loop': lib.stopRequest('loop'),
+        'stop now': lib.stopRequest('now'),
+        previous: lib.prevRequest(),
+        next: lib.nextRequest(),
+        volume: lib.volumeRequest(40),
+        start: lib.startRequest('Night 5', true, false),
+        jump: jump.request
+    };
+    Object.keys(requests).forEach((name) => assert.equal(requests[name].method, 'POST', name));
+});
+
+// ---- sending, with a fallback for an older FPP ---------------------------------------
+
+// `send` is whatever puts a request on the wire (app.js's fetch wrapper); it
+// rejects with an error carrying the HTTP status when FPP refuses.
+function fakeSend(answers) {
+    const sent = [];
+    const send = async (req) => {
+        sent.push(req);
+        const answer = answers[sent.length - 1];
+        if (answer instanceof Error) {
+            throw answer;
+        }
+        return answer;
+    };
+    send.sent = sent;
+    return send;
+}
+
+function refused(status) {
+    const error = new Error('HTTP ' + status);
+    error.status = status;
+    return error;
+}
+
+test('sendWithFallback sends the request once when FPP accepts it', async () => {
+    const send = fakeSend([{ status: 'OK' }]);
+    const result = await lib.sendWithFallback(send, lib.stopRequest('now'));
+    assert.deepEqual(result, { status: 'OK' });
+    assert.deepEqual(send.sent.map((r) => r.method), ['POST']);
+});
+
+test('sendWithFallback retries with the GET when the player does not know the POST (404 or 405)', async () => {
+    for (const status of [404, 405]) {
+        const send = fakeSend([refused(status), { status: 'OK' }]);
+        const result = await lib.sendWithFallback(send, lib.stopRequest('song'));
+        assert.deepEqual(result, { status: 'OK' }, String(status));
+        assert.deepEqual(send.sent.map((r) => r.method + ' ' + r.url), [
+            'POST api/playlists/stopgracefully',
+            'GET api/playlists/stopgracefully'
+        ], String(status));
+    }
+});
+
+test('sendWithFallback does not retry any other failure, so a stop is never sent twice by accident', async () => {
+    const failures = [refused(500), refused(403), refused(400), refused(503), new Error('network down')];
+    for (const failure of failures) {
+        const send = fakeSend([failure, { status: 'OK' }]);
+        await assert.rejects(lib.sendWithFallback(send, lib.stopRequest('now')), failure);
+        assert.equal(send.sent.length, 1, failure.message);
+    }
+});
+
+test('sendWithFallback does not retry a request that has no fallback', async () => {
+    const send = fakeSend([refused(405), { status: 'OK' }]);
+    await assert.rejects(lib.sendWithFallback(send, lib.nextRequest()), { status: 405 });
+    assert.equal(send.sent.length, 1);
+});
+
+test('sendWithFallback reports the error of the retry when the retry fails too', async () => {
+    const send = fakeSend([refused(405), refused(500)]);
+    await assert.rejects(lib.sendWithFallback(send, lib.stopRequest('loop')), { status: 500 });
+    assert.equal(send.sent.length, 2);
 });
 
 // ---- volume --------------------------------------------------------------------

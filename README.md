@@ -72,7 +72,8 @@ There is no Pause button.
 
 ## Installing
 
-FPP's Plugin Manager, or by hand into `<mediadir>/plugins/`. Requires **FPP 10**.
+FPP's Plugin Manager, or by hand into `<mediadir>/plugins/`. Requires **FPP 10**
+(written for, and run on, 10.4).
 
 Then **Status/Control → Phone Remote** (under *Plugins*, at the bottom of that menu)
 opens the remote. **Help → Phone Remote - Help** shows the address to open on a phone
@@ -99,10 +100,16 @@ Status page sends:
 |---|---|
 | status | `GET api/fppd/status` |
 | playlists | `GET api/playlists`, `GET api/playlist/<name>` |
-| previous / next | `GET api/command/Prev Playlist Item`, `GET api/command/Next Playlist Item` |
-| stop | `GET api/playlists/stopgracefully`, `…/stopgracefullyafterloop`, `…/stop` |
+| previous / next | `POST api/command` with `Prev Playlist Item` or `Next Playlist Item` |
+| stop | `POST api/playlists/stopgracefully`, `…/stopgracefullyafterloop`, `…/stop` |
 | volume | `POST api/system/volume` |
 | start, and jump | `POST api/command` with `Start Playlist At Item` |
+
+Everything that changes anything is a POST. FPP has accepted POST on those routes
+since 10.3, and FPP 11 will answer a GET to them with 405 (FPP's own
+`docs/DEPRECATED.md`). An FPP older than 10.3 has no POST form of the stop routes;
+if one answers a stop with 404 or 405, the page sends that same stop once more as a
+GET. Nothing else is ever retried.
 
 ### Jumping, and why it is careful
 
@@ -129,8 +136,10 @@ A playlist started from this page is a manual start and has no scheduled end.
 
 The jump logic follows FPP's source (`PlaylistCommands.cpp`, `Playlist.cpp`,
 `Player.cpp`), is covered by unit tests, and has been exercised against a
-simulated player. **It has not yet been run against a real player**, and the
-following are worth watching the first time:
+simulated player. It has also been run on a real player (FPP 10.4, 2026-12-08):
+each jump landed on the song at the position the page worked out, as fppd's log
+shows, and the music switched at once. Still unchecked, and worth watching the
+first time:
 
 - that a jump during a scheduled playlist leaves the schedule's end time alone;
 - that a stop which the *schedule* asked for is still honoured after a jump;
@@ -171,6 +180,7 @@ routes let you change the situation:
 | `/tick?seconds=30` | advance the simulated clock |
 | `/settings?UIStartedPlaylistsProtected=1&disableAudioVolumeSlider=1` | change the FPP settings |
 | `/down?on=1` | make the player's API answer 503, to see the page cope |
+| `/era?name=old` | `current` (default), `old` (before FPP 10.3: no POST form of the stop routes) or `eleven` (FPP 11: a GET that changes state answers 405) |
 | `/requests` | what the page has sent |
 | `/reset` | back to idle, with an empty log and the default settings |
 

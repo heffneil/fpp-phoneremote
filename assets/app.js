@@ -123,13 +123,15 @@
         }
     }
 
-    // Sends one request built by lib.js. Resolves true when FPP accepted it.
+    // Sends one request built by lib.js. Resolves true when FPP accepted it. A
+    // request that carries a fallback (the stop routes) is retried with it on an
+    // FPP too old to know the POST form.
     async function act(req, okMessage) {
         if (!req) {
             return false;
         }
         try {
-            await request(req);
+            await lib.sendWithFallback(request, req);
         } catch (e) {
             toast(e.status ? 'FPP refused that (' + e.status + ').' : 'Could not reach the player. Try again.');
             return false;

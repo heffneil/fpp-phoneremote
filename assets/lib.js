@@ -246,8 +246,14 @@
     }
 
     // ---- requests ------------------------------------------------------------
-    // Each builder returns {method, url, body?} for app.js to send. Nothing here
-    // touches the network.
+    // Each builder returns {method, url, body?, fallback?} for app.js to send.
+    // Nothing here touches the network.
+    //
+    // Everything that changes anything is a POST. FPP has accepted POST on every
+    // such route since 10.3, and FPP 11 will answer a GET to them with 405 (FPP's
+    // docs/DEPRECATED.md). An FPP older than 10.3 has no POST form of the stop
+    // routes, so those carry a `fallback` GET, which sendWithFallback() retries
+    // with.
 
     var STOP_ROUTES = {
         song: 'api/playlists/stopgracefully',
@@ -261,11 +267,17 @@
         if (!Object.prototype.hasOwnProperty.call(STOP_ROUTES, kind)) {
             return null;
         }
-        return { method: 'GET', url: STOP_ROUTES[kind] };
+        return {
+            method: 'POST',
+            url: STOP_ROUTES[kind],
+            fallback: { method: 'GET', url: STOP_ROUTES[kind] }
+        };
     }
 
+    // The same bare {command, args} body the start and jump requests use. The two
+    // commands sent this way take no arguments.
     function commandRequest(name) {
-        return { method: 'GET', url: 'api/command/' + encodeURIComponent(name) };
+        return { method: 'POST', url: 'api/command', body: { command: name, args: [] } };
     }
 
     function prevRequest() {
@@ -288,6 +300,23 @@
 
     function volumeRequest(volume) {
         return { method: 'POST', url: 'api/system/volume', body: { volume: volume } };
+    }
+
+    // Sends `req` with `send` (app.js's fetch wrapper, which rejects with an
+    // error carrying the HTTP `status` when FPP refuses). When FPP says it does
+    // not know the route or the method (404 or 405) and the request carries a
+    // fallback, sends the fallback once. Any other failure is passed on as it is:
+    // only that refusal says the first request did nothing, while a network error
+    // or a 500 might mean it got through.
+    function sendWithFallback(send, req) {
+        return Promise.resolve().then(function () {
+            return send(req);
+        }).catch(function (e) {
+            if (req.fallback && e && (e.status === 404 || e.status === 405)) {
+                return send(req.fallback);
+            }
+            throw e;
+        });
     }
 
     // The same command FPP's own Player Status page posts. `item` counts from 1.
@@ -439,6 +468,7 @@
         stopRequest: stopRequest,
         prevRequest: prevRequest,
         nextRequest: nextRequest,
+        sendWithFallback: sendWithFallback,
         volumeStep: volumeStep,
         volumeRequest: volumeRequest,
         startRequest: startRequest,

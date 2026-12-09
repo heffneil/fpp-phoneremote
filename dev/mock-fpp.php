@@ -28,6 +28,10 @@
  *   /tick?seconds=N                move the simulated clock forward
  *   /settings?UIStartedPlaylistsProtected=1&disableAudioVolumeSlider=1
  *   /down?on=1                     make /api answer 503, to see the page cope
+ *   /era?name=NAME                 which FPP to pretend to be, for the routes that change state:
+ *                                    current  (default) 10.3 and later: GET and POST both work
+ *                                    old      before 10.3: no POST form of the stop routes (404)
+ *                                    eleven   FPP 11: a GET to those routes answers 405
  */
 
 namespace PhoneRemoteMock;
@@ -216,6 +220,7 @@ function defaultState()
         'volume' => 43,
         'skew' => 0.0,             // seconds added to the real clock by /tick
         'down' => false,
+        'era' => 'current',        // current | old | eleven, see /era above
         'settings' => ['UIStartedPlaylistsProtected' => '0', 'disableAudioVolumeSlider' => '0'],
         'next' => ['playlist' => 'Night 5', 'start_time' => 'Tue Dec  8 @ 05:00 PM - (Everyday)'],
         'polls' => 0,
@@ -335,6 +340,27 @@ function finishEntry(&$state, $tEnd)
     $state['entryStart'] = $tEnd;
 }
 
+// "Next Playlist Item" and "Prev Playlist Item" while a playlist runs. False for a
+// command name the mock does not know; true otherwise, including when idle (FPP
+// answers OK and does nothing).
+function stepItem(&$state, $name, $t)
+{
+    if (!isRunning($state)) {
+        return true;
+    }
+    $to = $name === 'Next Playlist Item' ? $state['pos'] + 1 : ($name === 'Prev Playlist Item' ? max(0, $state['pos'] - 1) : null);
+    if ($to === null) {
+        return false;
+    }
+    if ($to >= count($state['entries'])) {
+        setIdle($state);
+    } else {
+        $state['pos'] = $to;
+        $state['entryStart'] = $t;
+    }
+    return true;
+}
+
 function advance(&$state, $t)
 {
     for ($guard = 0; isRunning($state) && $guard < 5000; $guard++) {
@@ -423,7 +449,9 @@ function logRequest(&$state, $method, $uri, $body, $note = null)
 
 function scenario(&$state, $name, $advanceSeconds)
 {
-    $state = array_merge(defaultState(), ['settings' => $state['settings'], 'log' => $state['log']]);
+    // The settings and the era are which FPP this is pretending to be, not what it is
+    // playing, so a new scenario keeps them.
+    $state = array_merge(defaultState(), ['settings' => $state['settings'], 'era' => $state['era'], 'log' => $state['log']]);
     $now = microtime(true);
     switch ($name) {
         case 'playing':
@@ -496,6 +524,15 @@ if ($path === '/down') {
     respondJson(['ok' => true, 'down' => $on]);
 }
 
+if ($path === '/era') {
+    $era = isset($_GET['name']) ? $_GET['name'] : 'current';
+    if (!in_array($era, ['current', 'old', 'eleven'], true)) {
+        respondJson(['ok' => false, 'error' => 'name must be current, old or eleven'], 400);
+    }
+    withState(function (&$s) use ($era) { $s['era'] = $era; });
+    respondJson(['ok' => true, 'era' => $era]);
+}
+
 if (strpos($path, '/api/') === 0) {
     $api = substr($path, 5);
 
@@ -530,7 +567,18 @@ if (strpos($path, '/api/') === 0) {
             }
             return [200, ['status' => 'OK', 'volume' => $state['volume']]];
         }
-        if (in_array($api, ['playlists/stop', 'playlists/stopgracefully', 'playlists/stopgracefullyafterloop'], true)) {
+        // How an FPP of each era treats the routes that change state (see /era).
+        $stopRoute = in_array($api, ['playlists/stop', 'playlists/stopgracefully', 'playlists/stopgracefullyafterloop'], true);
+        $getCommand = strpos($api, 'command/') === 0 && $method === 'GET';
+        if (($stopRoute || $getCommand) && $state['era'] === 'eleven' && $method === 'GET') {
+            logRequest($state, $method, $uri, null, 'refused: FPP 11 needs POST');
+            return [405, ['error' => 'a GET to a route that changes state is refused']];
+        }
+        if ($stopRoute && $state['era'] === 'old' && $method === 'POST') {
+            logRequest($state, $method, $uri, null, 'refused: no POST route before FPP 10.3');
+            return [404, ['error' => 'Not Found']];
+        }
+        if ($stopRoute) {
             if ($api === 'playlists/stop') {
                 setIdle($state);
             } elseif (isRunning($state)) {
@@ -540,20 +588,10 @@ if (strpos($path, '/api/') === 0) {
             logRequest($state, $method, $uri, null);
             return [200, ['status' => 'OK']];
         }
-        if (strpos($api, 'command/') === 0 && $method === 'GET') {
-            $name = substr($api, 8);
-            if (isRunning($state)) {
-                $to = $name === 'Next Playlist Item' ? $state['pos'] + 1 : ($name === 'Prev Playlist Item' ? max(0, $state['pos'] - 1) : null);
-                if ($to === null) {
-                    logRequest($state, $method, $uri, null, 'unknown-command');
-                    return [404, ['error' => 'unknown command']];
-                }
-                if ($to >= count($state['entries'])) {
-                    setIdle($state);
-                } else {
-                    $state['pos'] = $to;
-                    $state['entryStart'] = $t;
-                }
+        if ($getCommand) {
+            if (!stepItem($state, substr($api, 8), $t)) {
+                logRequest($state, $method, $uri, null, 'unknown-command');
+                return [404, ['error' => 'unknown command']];
             }
             logRequest($state, $method, $uri, null);
             return [200, ['status' => 'OK']];
@@ -567,6 +605,11 @@ if (strpos($path, '/api/') === 0) {
                 $how = play($state, (string) $args[0], $item - 1, $repeat, $t);
                 logRequest($state, $method, $uri, $body, $how);
                 return $how === 'unknown-playlist' ? [404, ['error' => $how]] : [200, ['status' => 'OK', 'message' => 'Playlist Starting']];
+            }
+            if (($cmd === 'Next Playlist Item' || $cmd === 'Prev Playlist Item') && count($args) === 0) {
+                stepItem($state, $cmd, $t);
+                logRequest($state, $method, $uri, $body);
+                return [200, ['status' => 'OK']];
             }
             logRequest($state, $method, $uri, $body, 'unknown-command');
             return [400, ['error' => 'unknown command']];
