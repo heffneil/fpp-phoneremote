@@ -62,7 +62,7 @@
     ['app', 'playlistBtn', 'playlistName', 'state', 'stateText', 'repeatChip', 'repeatText', 'now', 'nowName',
         'nowLeft', 'bar', 'barFill', 'listWrap', 'listNote', 'songs', 'nowPill', 'idle', 'startBtn', 'startText',
         'startNote', 'nextUp', 'message', 'messageTitle', 'messageBody', 'controls', 'prevBtn', 'nextBtn',
-        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'toast'].forEach(function (id) {
+        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'toast'].forEach(function (id) {
         el[id] = $(id);
     });
 
@@ -652,15 +652,20 @@
     var sheetRefs = {};
     var holdCleanup = null;
 
-    function openSheet(kind, build) {
+    // A sheet rises from the bottom. The playlist picker uses the same machinery but opens in
+    // the side drawer, so openSheet takes the element to build into.
+    var sheetHost = null;
+
+    function openSheet(kind, build, host) {
         closeSheet();
+        sheetHost = host || el.sheet;
         state.sheet = kind;
         state.sheetOpener = document.activeElement;
         sheetRefs = {};
-        build(el.sheet);
-        el.sheet.hidden = false;
+        build(sheetHost);
+        sheetHost.hidden = false;
         el.scrim.hidden = false;
-        var first = el.sheet.querySelector('button:not(:disabled)');
+        var first = sheetHost.querySelector('button:not(:disabled)');
         if (first) {
             first.focus({ preventScroll: true });
         }
@@ -675,8 +680,11 @@
         state.sheet = '';
         sheetRefs = {};
         el.sheet.hidden = true;
+        el.drawer.hidden = true;
         el.scrim.hidden = true;
         el.sheet.textContent = '';
+        el.drawer.textContent = '';
+        sheetHost = null;
         if (state.picked) {
             state.picked = 0;
             paintRows();
@@ -995,7 +1003,18 @@
                 safeRender();
             });
             sheet.appendChild(start);
-            sheet.appendChild(cancelButton());
+            sheet.appendChild(cancelButton('Close'));
+
+            var next = state.view.next;
+            var nextLine = h('div', 'drawer-next');
+            if (next) {
+                nextLine.appendChild(document.createTextNode('Next scheduled: '));
+                nextLine.appendChild(h('strong', '', next.playlist));
+                nextLine.appendChild(document.createTextNode(' · ' + next.startText));
+            } else {
+                nextLine.textContent = 'Nothing is scheduled.';
+            }
+            sheet.appendChild(nextLine);
 
             function paint() {
                 repeat.setAttribute('aria-checked', state.repeat ? 'true' : 'false');
@@ -1047,7 +1066,7 @@
                 }
             });
             paint();
-        });
+        }, el.drawer);
     }
 
     // ---- buttons -------------------------------------------------------------------------
@@ -1068,6 +1087,35 @@
     el.stopBtn.addEventListener('click', openStopSheet);
     el.volBtn.addEventListener('click', openVolumeSheet);
     el.playlistBtn.addEventListener('click', openPickerSheet);
+    el.menuBtn.addEventListener('click', openPickerSheet);
+
+    // A swipe in from the left edge opens the drawer, and a swipe left closes it. Taps and
+    // scrolls are left alone (lib.swipeIntent tells them apart). On an iPhone the very edge
+    // can also be the system's own "back" swipe, so the menu button stays the sure way in.
+    var swipeStart = null;
+    document.addEventListener('touchstart', function (event) {
+        var touch = event.touches && event.touches.length === 1 ? event.touches[0] : null;
+        swipeStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    }, { passive: true });
+    document.addEventListener('touchend', function (event) {
+        var touch = event.changedTouches && event.changedTouches[0];
+        var start = swipeStart;
+        swipeStart = null;
+        if (!start || !touch || (state.sheet && state.sheet !== 'picker')) {
+            return;
+        }
+        var intent = lib.swipeIntent({
+            start: start,
+            end: { x: touch.clientX, y: touch.clientY },
+            open: state.sheet === 'picker'
+        });
+        if (intent === 'open') {
+            openPickerSheet();
+        } else if (intent === 'close') {
+            closeSheet();
+        }
+    }, { passive: true });
+    document.addEventListener('touchcancel', function () { swipeStart = null; }, { passive: true });
 
     el.repeatChip.addEventListener('click', function () {
         if (state.mode === 'running') {

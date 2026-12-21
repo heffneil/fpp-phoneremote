@@ -60,6 +60,7 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
     <symbol id="i-forward" viewBox="0 0 24 24"><path d="M4 5v14l12-7z"/><path d="M20 5v14"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5a.8.8 0 0 1 1.5.5v14a.8.8 0 0 1-1.5.5l-3.5-4.5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6l6-6"/></symbol>
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3h-13m3 3l-3-3l3-3"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
@@ -72,6 +73,9 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
 <div class="app" id="app">
 
     <header class="top">
+        <button class="menu" id="menuBtn" type="button" aria-label="Playlists" aria-haspopup="dialog">
+            <svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
         <div class="top-left">
             <button class="title" id="playlistBtn" type="button" aria-haspopup="dialog">
                 <span class="title-text" id="playlistName">Phone Remote</span>
@@ -124,6 +128,7 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
 
     <div class="scrim" id="scrim" hidden></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
+    <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Playlists" hidden></aside>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 

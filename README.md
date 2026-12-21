@@ -54,6 +54,11 @@ every player for nothing.*
 - **Now playing**: the song, the time left, a progress bar, and the state
   (Playing, Stopping after this song, Stopping after this loop, Idle, Offline).
 - **A fixed bottom bar**: Previous, Next, Stop, Volume.
+- **A side drawer for playlists.** The menu button at the top left, or a swipe in from the left
+  edge, slides out the playlist picker with the Repeat switch, the Start or Restart button and
+  the next scheduled playlist. Tap the dimmed page, swipe back left or press Escape to close it.
+  The bottom bar is not part of the drawer and stays where it is. On an iPhone the very edge can
+  also be the system's own back swipe, so the menu button is the sure way in.
 - **Light or dark, to match the phone.** The page follows the phone's own light or
   dark setting and changes when the setting does (a phone set to switch at sunset
   gets both). The colours for text and controls are held to readable contrast in

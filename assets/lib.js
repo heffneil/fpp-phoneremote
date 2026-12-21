@@ -451,7 +451,33 @@
         };
     }
 
+    // A swipe that opens or closes the side drawer. It opens from a swipe right that starts in
+    // the strip along the left edge, and closes on a swipe left once it is open. A drag that
+    // is mostly vertical is the song list scrolling, and a short one is a tap that wandered,
+    // so neither counts.
+    var SWIPE_EDGE_PX = 32;
+    var SWIPE_MIN_PX = 60;
+
+    function swipeIntent(gesture) {
+        if (!gesture || !gesture.start || !gesture.end) {
+            return null;
+        }
+        var dx = gesture.end.x - gesture.start.x;
+        var dy = gesture.end.y - gesture.start.y;
+        if (Math.abs(dy) * 2 > Math.abs(dx)) {
+            return null;
+        }
+        if (!gesture.open && dx >= SWIPE_MIN_PX && gesture.start.x <= SWIPE_EDGE_PX) {
+            return 'open';
+        }
+        if (gesture.open && dx <= -SWIPE_MIN_PX) {
+            return 'close';
+        }
+        return null;
+    }
+
     return {
+        swipeIntent: swipeIntent,
         tidyName: tidyName,
         findVendorTags: findVendorTags,
         buildSongList: buildSongList,
