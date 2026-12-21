@@ -1153,6 +1153,15 @@
         showQuick();
     });
 
+    var quickLockTimer = null;
+    function lockQuick() {
+        Array.prototype.forEach.call(el.quick.children, function (b) { b.disabled = true; });
+        clearTimeout(quickLockTimer);
+        quickLockTimer = setTimeout(function () {
+            Array.prototype.forEach.call(el.quick.children, function (b) { b.disabled = false; });
+        }, lib.QUICK_LOCK_MS);
+    }
+
     function renderQuick(items) {
         el.quick.textContent = '';
         items.forEach(function (item) {
@@ -1169,6 +1178,7 @@
             b.addEventListener('click', function () {
                 // Confirm at once: FPP may hold the call open until the command finishes.
                 toast(item.label + ' sent.');
+                lockQuick();
                 act(lib.quickButtonRequest(item));
             });
             el.quick.appendChild(b);

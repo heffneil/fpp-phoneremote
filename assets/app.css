@@ -472,7 +472,8 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     font-size: 15px;
     font-weight: 500;
 }
-.quick-btn:active { filter: var(--press-ctl); }
+.quick-btn:active:not(:disabled) { filter: var(--press-ctl); }
+.quick-btn:disabled { opacity: 0.45; }
 
 /* ---- bottom controls -------------------------------------------------------------- */
 

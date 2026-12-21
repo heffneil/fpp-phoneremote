@@ -494,6 +494,10 @@
     // the 6 seconds every other request gets.
     var QUICK_TIMEOUT_MS = 30000;
 
+    // After a tap every shortcut is locked for 3 seconds. The announcement plugin has only a few
+    // stream slots, and taps that pile up can use them all and fail.
+    var QUICK_LOCK_MS = 3000;
+
     function quickButtonRequest(item) {
         var body = { command: item.command, args: item.args, multisyncCommand: item.multisync };
         if (item.multisync) {
@@ -543,6 +547,7 @@
     return {
         swipeIntent: swipeIntent,
         QUICK_TIMEOUT_MS: QUICK_TIMEOUT_MS,
+        QUICK_LOCK_MS: QUICK_LOCK_MS,
         quickButtons: quickButtons,
         quickButtonRequest: quickButtonRequest,
         quickButtonColor: quickButtonColor,

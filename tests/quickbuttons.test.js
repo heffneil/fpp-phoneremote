@@ -138,3 +138,21 @@ test('a shortcut confirms at once instead of after the command finishes', () => 
     assert.match(block, /toast\(item\.label \+ ' sent\.'\)/);
     assert.doesNotMatch(block, /act\(lib\.quickButtonRequest\(item\), item\.label/);
 });
+
+// ---- a short lockout so overlapping taps can't use up the announcement slots ---------------
+
+test('after a tap the shortcuts are locked for 3 seconds', () => {
+    assert.equal(lib.QUICK_LOCK_MS, 3000);
+});
+
+test('a tap locks every shortcut at once and unlocks them after the lockout', () => {
+    const app = read('assets/app.js');
+    const i = app.indexOf("b.addEventListener('click'");
+    const block = app.slice(i, app.indexOf('});', i));
+    assert.match(block, /lockQuick\(\)/);
+    assert.match(app, /function lockQuick\(\)[\s\S]*?disabled\s*=\s*true[\s\S]*?lib\.QUICK_LOCK_MS/);
+});
+
+test('a locked shortcut looks dimmed', () => {
+    assert.match(read('assets/app.css'), /\.quick-btn:disabled\s*\{[^}]*opacity/);
+});
