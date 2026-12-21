@@ -518,6 +518,15 @@ if ($path === '/settings') {
     respondJson(['ok' => true]);
 }
 
+// A BigButtons config like a real board's, so the shortcut strip can be seen in the simulator.
+if ($path === '/api/configfile/plugin.fpp-BigButtons.json') {
+    respondJson([['title' => 'Messages', 'buttons' => [
+        ['description' => 'PLEASE PULL FORWARD', 'color' => '#2faee0', 'command' => 'Announcement Assistant - Play', 'args' => ['0'], 'multisyncCommand' => false],
+        ['description' => 'IN BETWEEN', 'color' => '#ff8800', 'command' => 'Announcement Assistant - Play', 'args' => ['1'], 'multisyncCommand' => false],
+        ['description' => 'Lights Off', 'color' => '#222222', 'command' => 'Stop Gracefully', 'args' => [], 'multisyncCommand' => false],
+    ]]]);
+}
+
 if ($path === '/down') {
     $on = !empty($_GET['on']);
     withState(function (&$s) use ($on) { $s['down'] = $on; });

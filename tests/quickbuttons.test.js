@@ -1,0 +1,91 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const lib = require('../assets/lib.js');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+// The BigButtons plugin keeps its buttons in plugin.fpp-BigButtons.json: a list of tabs,
+// each with a list of buttons. Phone Remote shows those buttons above the transport bar.
+
+const config = [
+    { title: 'Messages', buttons: [
+        { description: 'PULL FORWARD', color: '#2faee0', command: 'Announcement Assistant - Play', args: ['0'], multisyncCommand: false },
+        { description: 'IN BETWEEN', color: '#ff8800', command: 'Announcement Assistant - Play', args: ['1'], multisyncCommand: false }
+    ] },
+    { title: 'Show', buttons: [
+        { description: 'Lights Off', color: '#222222', command: 'Stop Gracefully', args: [], multisyncCommand: true, multisyncHosts: '10.0.0.5' }
+    ] }
+];
+
+test('quickButtons flattens every tab into one list in order', () => {
+    const items = lib.quickButtons(config);
+    assert.deepEqual(items.map((b) => b.label), ['PULL FORWARD', 'IN BETWEEN', 'Lights Off']);
+    assert.equal(items[0].color, '#2faee0');
+});
+
+test('quickButtons returns an empty list for a missing or malformed config', () => {
+    assert.deepEqual(lib.quickButtons(null), []);
+    assert.deepEqual(lib.quickButtons({ not: 'a list' }), []);
+    assert.deepEqual(lib.quickButtons([{ buttons: 'nope' }, null]), []);
+});
+
+test('quickButtons skips buttons that open a URL or carry a slider', () => {
+    const items = lib.quickButtons([{ buttons: [
+        { description: 'Open site', command: 'Browser URL', args: ['http://x'] },
+        { description: 'Volume', command: 'Volume Set', args: ['50'], adjustable: { 1: 'number' } },
+        { description: 'Keep', command: 'Stop Now', args: [] }
+    ] }]);
+    assert.deepEqual(items.map((b) => b.label), ['Keep']);
+});
+
+test('quickButtons skips a button with no command and labels a nameless one by its command', () => {
+    const items = lib.quickButtons([{ buttons: [
+        { description: 'No command', command: '' },
+        { command: 'Stop Now', args: [] }
+    ] }]);
+    assert.deepEqual(items.map((b) => b.label), ['Stop Now']);
+});
+
+test('quickButtonRequest posts the command and its args like BigButtons does', () => {
+    const req = lib.quickButtonRequest(lib.quickButtons(config)[0]);
+    assert.deepEqual(req, { method: 'POST', url: 'api/command', body: {
+        command: 'Announcement Assistant - Play', args: ['0'], multisyncCommand: false } });
+});
+
+test('quickButtonRequest carries the multisync hosts only when multisync is on', () => {
+    const req = lib.quickButtonRequest(lib.quickButtons(config)[2]);
+    assert.equal(req.body.multisyncCommand, true);
+    assert.equal(req.body.multisyncHosts, '10.0.0.5');
+});
+
+test('quickButtonColor falls back to nothing for a bad colour so the CSS default applies', () => {
+    assert.equal(lib.quickButtonColor('#2faee0'), '#2faee0');
+    assert.equal(lib.quickButtonColor('ff8800'), '#ff8800');
+    assert.equal(lib.quickButtonColor('red;background:url(x)'), '');
+    assert.equal(lib.quickButtonColor(undefined), '');
+});
+
+test('the page has a quick-button strip above the transport bar and the script fills it', () => {
+    const page = read('remote.php');
+    assert.ok(page.indexOf('id="quick"') > -1 && page.indexOf('id="quick"') < page.indexOf('id="controls"'));
+    const app = read('assets/app.js');
+    assert.match(app, /plugin\.fpp-BigButtons\.json/);
+    assert.match(app, /lib\.quickButtons\(/);
+});
+
+test('the strip scrolls sideways and stays out of sight when empty', () => {
+    const css = read('assets/app.css');
+    assert.match(css, /\.quick\s*\{[^}]*overflow-x:\s*auto/);
+    assert.match(css, /\.quick\[hidden\]\s*\{\s*display:\s*none/);
+});
+
+test('quickButtonInk picks black or white text so a pale or dark button stays readable', () => {
+    assert.equal(lib.quickButtonInk('#ffff00'), '#000000');
+    assert.equal(lib.quickButtonInk('#2faee0'), '#000000');
+    assert.equal(lib.quickButtonInk('#222222'), '#ffffff');
+    assert.equal(lib.quickButtonInk('#0000ff'), '#ffffff');
+});

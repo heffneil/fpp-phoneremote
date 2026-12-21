@@ -54,6 +54,11 @@ every player for nothing.*
 - **Now playing**: the song, the time left, a progress bar, and the state
   (Playing, Stopping after this song, Stopping after this loop, Idle, Offline).
 - **A fixed bottom bar**: Previous, Next, Stop, Volume.
+- **Your BigButtons shortcuts, above the bar.** If the BigButtons plugin is installed and has
+  buttons, they appear in a scrolling strip just above Previous / Next / Stop, in the colours
+  you gave them. Tap one to run its command. Buttons that open a web address or carry a slider
+  are left out; use the BigButtons page for those. Phone Remote only reads BigButtons' saved
+  buttons and never changes them. With no BigButtons, the strip is not shown.
 - **A side drawer for playlists.** The menu button at the top left, or a swipe in from the left
   edge, slides out the playlist picker with the Repeat switch, the Start or Restart button and
   the next scheduled playlist. Tap the dimmed page, swipe back left or press Escape to close it.

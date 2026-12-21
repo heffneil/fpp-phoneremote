@@ -432,6 +432,33 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .message-title { font-size: 19px; font-weight: 500; }
 .message-body { font-size: 14px; color: var(--muted); line-height: 1.45; }
 
+/* ---- BigButtons shortcuts --------------------------------------------------------- */
+
+.quick {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px 12px 0;
+    background: var(--surface);
+    border-top: 1px solid var(--controls-line);
+    -webkit-overflow-scrolling: touch;
+}
+.quick[hidden] { display: none; }
+.quick + .controls { border-top: 0; }
+.quick-btn {
+    flex: 0 0 auto;
+    min-width: 120px;
+    height: 56px;
+    padding: 0 16px;
+    border-radius: 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--raised);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 500;
+}
+.quick-btn:active { filter: var(--press-ctl); }
+
 /* ---- bottom controls -------------------------------------------------------------- */
 
 .controls {

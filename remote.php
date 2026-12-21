@@ -119,6 +119,8 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
         </div>
     </main>
 
+    <div class="quick" id="quick" aria-label="Shortcuts from BigButtons" hidden></div>
+
     <nav class="controls" id="controls" aria-label="Playback controls">
         <button class="ctl" id="prevBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>Previous</button>
         <button class="ctl" id="nextBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-forward"/></svg>Next</button>

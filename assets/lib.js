@@ -458,6 +458,65 @@
     var SWIPE_EDGE_PX = 32;
     var SWIPE_MIN_PX = 60;
 
+    // ---- BigButtons shortcuts ---------------------------------------------------------------
+    // The BigButtons plugin keeps its buttons in plugin.fpp-BigButtons.json: a list of tabs,
+    // each with a list of buttons. Phone Remote shows them in a strip above the transport bar.
+    // Buttons that open a URL or carry a slider need BigButtons' own page, so they are left out.
+
+    function quickButtons(config) {
+        var out = [];
+        if (!Array.isArray(config)) {
+            return out;
+        }
+        config.forEach(function (tab) {
+            if (!tab || !Array.isArray(tab.buttons)) {
+                return;
+            }
+            tab.buttons.forEach(function (b) {
+                if (!b || !b.command || b.command === 'Browser URL' || b.adjustable !== undefined) {
+                    return;
+                }
+                out.push({
+                    label: String(b.description || b.command),
+                    color: b.color,
+                    command: b.command,
+                    args: Array.isArray(b.args) ? b.args : [],
+                    multisync: b.multisyncCommand === true,
+                    hosts: b.multisyncHosts || ''
+                });
+            });
+        });
+        return out;
+    }
+
+    function quickButtonRequest(item) {
+        var body = { command: item.command, args: item.args, multisyncCommand: item.multisync };
+        if (item.multisync) {
+            body.multisyncHosts = item.hosts;
+        }
+        return { method: 'POST', url: 'api/command', body: body };
+    }
+
+    // Only a plain hex colour is passed on to a style; anything else gets the CSS default.
+    function quickButtonColor(value) {
+        var m = /^#?([0-9a-fA-F]{6})$/.exec(String(value || ''));
+        return m ? '#' + m[1] : '';
+    }
+
+    // Black or white, whichever reads better on the given hex colour (WCAG relative luminance).
+    function quickButtonInk(hex) {
+        var m = /^#([0-9a-f]{6})$/i.exec(hex);
+        if (!m) {
+            return '';
+        }
+        var lum = [0, 2, 4].map(function (i) {
+            var c = parseInt(m[1].substr(i, 2), 16) / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        var L = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];
+        return L > 0.179 ? '#000000' : '#ffffff';
+    }
+
     function swipeIntent(gesture) {
         if (!gesture || !gesture.start || !gesture.end) {
             return null;
@@ -478,6 +537,10 @@
 
     return {
         swipeIntent: swipeIntent,
+        quickButtons: quickButtons,
+        quickButtonRequest: quickButtonRequest,
+        quickButtonColor: quickButtonColor,
+        quickButtonInk: quickButtonInk,
         tidyName: tidyName,
         findVendorTags: findVendorTags,
         buildSongList: buildSongList,

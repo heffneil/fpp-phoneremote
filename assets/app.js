@@ -62,7 +62,7 @@
     ['app', 'playlistBtn', 'playlistName', 'state', 'stateText', 'repeatChip', 'repeatText', 'now', 'nowName',
         'nowLeft', 'bar', 'barFill', 'listWrap', 'listNote', 'songs', 'nowPill', 'idle', 'startBtn', 'startText',
         'startNote', 'nextUp', 'message', 'messageTitle', 'messageBody', 'controls', 'prevBtn', 'nextBtn',
-        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'toast'].forEach(function (id) {
+        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'quick', 'toast'].forEach(function (id) {
         el[id] = $(id);
     });
 
@@ -1137,8 +1137,42 @@
         act(lib.startRequest(name, state.repeat, settings.scheduleProtected), 'Starting ' + name + '…');
     });
 
+    // ---- BigButtons shortcuts ----------------------------------------------------------------
+    // If the BigButtons plugin is installed and has buttons, show them in a strip above the
+    // transport bar. A missing or empty config just leaves the strip hidden.
+
+    function renderQuick(items) {
+        el.quick.textContent = '';
+        items.forEach(function (item) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'quick-btn';
+            b.textContent = item.label;
+            var color = lib.quickButtonColor(item.color);
+            if (color) {
+                b.style.background = color;
+                b.style.color = lib.quickButtonInk(color);
+                b.style.textShadow = 'none';
+            }
+            b.addEventListener('click', function () {
+                act(lib.quickButtonRequest(item), item.label + ' sent.');
+            });
+            el.quick.appendChild(b);
+        });
+        el.quick.hidden = items.length === 0;
+    }
+
+    async function loadQuick() {
+        try {
+            renderQuick(lib.quickButtons(await request({ method: 'GET', url: 'api/configfile/plugin.fpp-BigButtons.json' })));
+        } catch (e) {
+            renderQuick([]);
+        }
+    }
+
     // ---- go ---------------------------------------------------------------------------------
 
     safeRender();
     poll();
+    loadQuick();
 })();
