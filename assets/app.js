@@ -99,7 +99,7 @@
 
     async function request(req) {
         var controller = new AbortController();
-        var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+        var timer = setTimeout(function () { controller.abort(); }, req.timeoutMs || REQUEST_TIMEOUT_MS);
         try {
             var options = { method: req.method, cache: 'no-store', signal: controller.signal, headers: {} };
             if (req.body !== undefined) {
@@ -1167,7 +1167,9 @@
                 b.style.textShadow = 'none';
             }
             b.addEventListener('click', function () {
-                act(lib.quickButtonRequest(item), item.label + ' sent.');
+                // Confirm at once: FPP may hold the call open until the command finishes.
+                toast(item.label + ' sent.');
+                act(lib.quickButtonRequest(item));
             });
             el.quick.appendChild(b);
         });

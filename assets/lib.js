@@ -489,12 +489,17 @@
         return out;
     }
 
+    // FPP can hold a command call open until the command finishes (an announcement plays for
+    // seconds; a queued one waits for the one before it), so shortcuts wait far longer than
+    // the 6 seconds every other request gets.
+    var QUICK_TIMEOUT_MS = 300000;
+
     function quickButtonRequest(item) {
         var body = { command: item.command, args: item.args, multisyncCommand: item.multisync };
         if (item.multisync) {
             body.multisyncHosts = item.hosts;
         }
-        return { method: 'POST', url: 'api/command', body: body };
+        return { method: 'POST', url: 'api/command', body: body, timeoutMs: QUICK_TIMEOUT_MS };
     }
 
     // Only a plain hex colour is passed on to a style; anything else gets the CSS default.
@@ -537,6 +542,7 @@
 
     return {
         swipeIntent: swipeIntent,
+        QUICK_TIMEOUT_MS: QUICK_TIMEOUT_MS,
         quickButtons: quickButtons,
         quickButtonRequest: quickButtonRequest,
         quickButtonColor: quickButtonColor,

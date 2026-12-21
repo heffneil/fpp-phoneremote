@@ -53,7 +53,8 @@ test('quickButtons skips a button with no command and labels a nameless one by i
 test('quickButtonRequest posts the command and its args like BigButtons does', () => {
     const req = lib.quickButtonRequest(lib.quickButtons(config)[0]);
     assert.deepEqual(req, { method: 'POST', url: 'api/command', body: {
-        command: 'Announcement Assistant - Play', args: ['0'], multisyncCommand: false } });
+        command: 'Announcement Assistant - Play', args: ['0'], multisyncCommand: false },
+        timeoutMs: lib.QUICK_TIMEOUT_MS });
 });
 
 test('quickButtonRequest carries the multisync hosts only when multisync is on', () => {
@@ -115,4 +116,25 @@ test('the script remembers whether the strip is flipped down and the handle show
 
 test('the handle is hidden when there are no buttons', () => {
     assert.match(read('assets/app.css'), /\.quick-toggle\[hidden\]\s*\{\s*display:\s*none/);
+});
+
+// ---- a command that runs for a while must not read as "can't reach the player" -------------
+// FPP's command call can stay open until the command finishes (an announcement plays for
+// several seconds, and a queued one waits for the one before it). The page's normal 6 second
+// limit turned that into a false "Could not reach the player" while the sound played.
+
+test('a shortcut waits much longer than the normal request limit', () => {
+    assert.ok(lib.QUICK_TIMEOUT_MS >= 120000);
+});
+
+test('request() honours a per-request timeout', () => {
+    assert.match(read('assets/app.js'), /req\.timeoutMs\s*\|\|\s*REQUEST_TIMEOUT_MS/);
+});
+
+test('a shortcut confirms at once instead of after the command finishes', () => {
+    const app = read('assets/app.js');
+    const i = app.indexOf("b.addEventListener('click'");
+    const block = app.slice(i, app.indexOf('});', i));
+    assert.match(block, /toast\(item\.label \+ ' sent\.'\)/);
+    assert.doesNotMatch(block, /act\(lib\.quickButtonRequest\(item\), item\.label/);
 });
