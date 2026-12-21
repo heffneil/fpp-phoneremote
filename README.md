@@ -45,6 +45,22 @@ the `screenshots` branch, not on `master`: FPP installs a plugin with
 `git clone --single-branch`, so pictures kept on `master` would be copied onto
 every player for nothing.*
 
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/shortcuts.png" width="260" alt="The playing show with a Shortcuts handle and two wide BigButtons shortcut buttons, PLEASE PULL FORWARD in blue and IN BETWEEN in orange, sitting above the Previous, Next, Stop and Volume bar."><br>
+      <sub><b>BigButtons shortcuts.</b> Your BigButtons buttons, in their own colours, above the bar.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="https://raw.githubusercontent.com/heffneil/fpp-phoneremote/screenshots/shortcuts-hidden.png" width="260" alt="The same page with the shortcut buttons flipped down out of the way; only the small Shortcuts handle with an up arrow remains above the Previous, Next, Stop and Volume bar."><br>
+      <sub><b>Flip them away.</b> The Shortcuts handle hides the strip and remembers it.</sub>
+    </td>
+  </tr>
+</table>
+
+*These two were taken on a phone against a real show player running the
+[BigButtons](https://github.com/FalconChristmas/fpp-BigButtons) plugin.*
+
 ## What it gives you
 
 - **The playlist as a list of names.** The current song is lit, songs already
