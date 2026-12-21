@@ -123,8 +123,8 @@ test('the handle is hidden when there are no buttons', () => {
 // several seconds, and a queued one waits for the one before it). The page's normal 6 second
 // limit turned that into a false "Could not reach the player" while the sound played.
 
-test('a shortcut waits much longer than the normal request limit', () => {
-    assert.ok(lib.QUICK_TIMEOUT_MS >= 120000);
+test('a shortcut waits longer than the normal request limit, but not minutes', () => {
+    assert.ok(lib.QUICK_TIMEOUT_MS > 6000 && lib.QUICK_TIMEOUT_MS <= 30000);
 });
 
 test('request() honours a per-request timeout', () => {

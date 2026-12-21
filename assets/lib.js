@@ -490,9 +490,9 @@
     }
 
     // FPP can hold a command call open until the command finishes (an announcement plays for
-    // seconds; a queued one waits for the one before it), so shortcuts wait far longer than
+    // seconds; a queued one waits for the one before it), so shortcuts wait 30 seconds, not
     // the 6 seconds every other request gets.
-    var QUICK_TIMEOUT_MS = 300000;
+    var QUICK_TIMEOUT_MS = 30000;
 
     function quickButtonRequest(item) {
         var body = { command: item.command, args: item.args, multisyncCommand: item.multisync };
