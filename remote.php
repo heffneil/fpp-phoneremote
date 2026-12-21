@@ -119,6 +119,9 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
         </div>
     </main>
 
+    <button class="quick-toggle" id="quickToggle" type="button" aria-expanded="true" aria-controls="quick" hidden>
+        <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg><span>Shortcuts</span>
+    </button>
     <div class="quick" id="quick" aria-label="Shortcuts from BigButtons" hidden></div>
 
     <nav class="controls" id="controls" aria-label="Playback controls">

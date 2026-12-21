@@ -62,7 +62,7 @@
     ['app', 'playlistBtn', 'playlistName', 'state', 'stateText', 'repeatChip', 'repeatText', 'now', 'nowName',
         'nowLeft', 'bar', 'barFill', 'listWrap', 'listNote', 'songs', 'nowPill', 'idle', 'startBtn', 'startText',
         'startNote', 'nextUp', 'message', 'messageTitle', 'messageBody', 'controls', 'prevBtn', 'nextBtn',
-        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'quick', 'toast'].forEach(function (id) {
+        'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'quick', 'quickToggle', 'toast'].forEach(function (id) {
         el[id] = $(id);
     });
 
@@ -1141,6 +1141,18 @@
     // If the BigButtons plugin is installed and has buttons, show them in a strip above the
     // transport bar. A missing or empty config just leaves the strip hidden.
 
+    // The handle flips the strip down out of the way and back up; the choice is remembered.
+    var quickCount = 0;
+    function showQuick() {
+        var open = store('quick') !== 'closed';
+        el.quickToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        el.quick.hidden = !open || quickCount === 0;
+    }
+    el.quickToggle.addEventListener('click', function () {
+        store('quick', store('quick') === 'closed' ? 'open' : 'closed');
+        showQuick();
+    });
+
     function renderQuick(items) {
         el.quick.textContent = '';
         items.forEach(function (item) {
@@ -1159,7 +1171,9 @@
             });
             el.quick.appendChild(b);
         });
-        el.quick.hidden = items.length === 0;
+        quickCount = items.length;
+        el.quickToggle.hidden = items.length === 0;
+        showQuick();
     }
 
     async function loadQuick() {

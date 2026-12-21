@@ -444,9 +444,24 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     -webkit-overflow-scrolling: touch;
 }
 .quick[hidden] { display: none; }
+.quick-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 28px;
+    background: var(--surface);
+    border-top: 1px solid var(--controls-line);
+    color: var(--muted);
+    font-size: 12px;
+}
+.quick-toggle[hidden] { display: none; }
+.quick-toggle .ic { font-size: 16px; transition: transform .15s; }
+.quick-toggle[aria-expanded="false"] .ic { transform: rotate(180deg); }
+.quick-toggle + .quick { border-top: 0; padding-top: 4px; }
 .quick + .controls { border-top: 0; }
 .quick-btn {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
     min-width: 120px;
     height: 56px;
     padding: 0 16px;
@@ -550,6 +565,7 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     .sheet { animation: none; }
     .drawer { animation: none; }
     .bar-fill { transition: none; }
+    .quick-toggle .ic { transition: none; }
 }
 
 .sheet-title { font-size: 18px; font-weight: 500; }

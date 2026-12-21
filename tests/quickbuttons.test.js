@@ -89,3 +89,30 @@ test('quickButtonInk picks black or white text so a pale or dark button stays re
     assert.equal(lib.quickButtonInk('#222222'), '#ffffff');
     assert.equal(lib.quickButtonInk('#0000ff'), '#ffffff');
 });
+
+// ---- stretch, and the flip-up / flip-down handle ------------------------------------------
+
+test('shortcut buttons share the full width when there are few, and still scroll when many', () => {
+    const css = read('assets/css/../app.css');
+    assert.match(css, /\.quick-btn\s*\{[^}]*flex:\s*1 0 auto/);
+    assert.match(css, /\.quick-btn\s*\{[^}]*min-width:\s*120px/);
+});
+
+test('the page has a handle above the strip that flips it up and down', () => {
+    const page = read('remote.php');
+    assert.match(page, /id="quickToggle"[^>]*aria-expanded/);
+    assert.ok(page.indexOf('id="quickToggle"') < page.indexOf('id="quick"'));
+    assert.match(page, /<symbol id="i-down"/);
+});
+
+test('the script remembers whether the strip is flipped down and the handle shows only with buttons', () => {
+    const app = read('assets/app.js');
+    assert.match(app, /store\('quick'/);
+    assert.match(app, /el\.quickToggle\.addEventListener\('click'/);
+    assert.match(app, /el\.quickToggle\.hidden\s*=\s*items\.length === 0/);
+    assert.match(app, /aria-expanded/);
+});
+
+test('the handle is hidden when there are no buttons', () => {
+    assert.match(read('assets/app.css'), /\.quick-toggle\[hidden\]\s*\{\s*display:\s*none/);
+});
