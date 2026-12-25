@@ -365,6 +365,54 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 }
 .list-note.info { color: var(--muted); }
 
+/* The bar over a playlist that is loaded but not playing. */
+.loaded {
+    margin: 0 12px 10px;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--notice-line);
+    background: var(--sheet);
+}
+.now[hidden] + .body .loaded { margin-top: 8px; }
+.loaded-kicker { font-weight: 400; color: var(--muted); }
+.loaded-name {
+    font-size: 17px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.loaded-note { margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--notice-text); }
+.loaded-actions { display: flex; gap: 8px; margin-top: 10px; }
+.loaded-btn {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--blue-line);
+    background: var(--blue-bg);
+    color: var(--blue-text);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Over a running show the way back is the main button; with nothing on, Start is. */
+.loaded-btn.quiet { flex: 0 0 auto; padding: 6px 20px; border-color: var(--line-strong); background: var(--raised); color: var(--text); }
+.loaded-btn:active:not(:disabled) { filter: var(--press-btn); }
+.loaded-btn:disabled { opacity: 0.45; }
+.up-next {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--teal);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .now-pill {
     position: absolute;
     left: 50%;
@@ -637,6 +685,10 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
     transform-origin: left;
     z-index: 0;
 }
+
+.load-start { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+.load-start .btn { padding: 10px 8px; }
+.load-start .sub { text-wrap: balance; }
 
 .volume-row {
     display: grid;

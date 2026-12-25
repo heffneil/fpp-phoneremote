@@ -81,6 +81,13 @@ every player for nothing.*
   list says what the show goes back to. Tapping a song is off until it ends, because FPP
   would replace the show with the request list. *Stop now* says that it ends only the
   request; the other two stops end the show.
+- **Load or Start.** Picking a playlist offers both. *Load* only shows its songs and
+  sends nothing to the player; a bar says it is not the one playing and has the button
+  back to the one that is. Tap a song in it to *play next* (when the song that is on
+  ends) or *play now* (the song that is on is paused and picks up again afterwards).
+  Either way only that song plays and the show carries on. If something else, such as a
+  viewer's request, takes the waiting song's place, the page says so. With nothing
+  playing, tapping a song starts the playlist from there.
 - **Pick another playlist** from the name in the header, with a Repeat switch. The
   Start button says what it will do: *Runs until you stop it* or *Plays once, then
   stops*.
@@ -138,6 +145,7 @@ Status page sends:
 | stop | `POST api/playlists/stopgracefully`, `…/stopgracefullyafterloop`, `…/stop` |
 | volume | `POST api/system/volume` |
 | start, and jump | `POST api/command` with `Start Playlist At Item` |
+| one song from a loaded playlist | `POST api/command` with `Insert Playlist After Current` or `Insert Playlist Immediate` |
 
 Everything that changes anything is a POST. FPP has accepted POST on those routes
 since 10.3, and FPP 11 will answer a GET to them with 405 (FPP's own
@@ -170,6 +178,20 @@ Tap-to-jump is switched off for playlists that play in random order, and for a
 playlist that nests another one the page cannot read.
 
 A playlist started from this page is a manual start and has no scheduled end.
+
+### One song from a loaded playlist
+
+`Start Playlist At Item` on another playlist stops the running show for good, so a
+song picked from a loaded playlist is inserted instead. FPP plays that one row and
+goes back to the show, which keeps its scheduled end. The insert commands count rows
+of the playlist file, so the page reads the file again right before sending and
+refuses if the row now holds another song. FPP keeps one waiting insert, a later one
+replaces it, and it does not report which one is waiting; the page therefore watches
+what comes on. It refuses while the show is stopping after the current song, because
+FPP would drop the insert.
+
+This follows FPP 10.4's source (`Playlist.cpp`, `PlaylistCommands.cpp`) and has been
+run against the simulator only, not yet on a real player.
 
 ### Status of the jump
 

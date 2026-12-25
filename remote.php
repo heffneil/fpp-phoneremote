@@ -94,9 +94,18 @@ $prBoot = json_encode(['settings' => $prSettings], JSON_HEX_TAG | JSON_HEX_AMP |
             <div class="now-left" id="nowLeft"></div>
         </div>
         <div class="bar" id="bar" role="progressbar" aria-label="Song progress" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" id="barFill"></div></div>
+        <div class="up-next" id="upNext" hidden></div>
     </section>
 
     <main class="body" id="body">
+        <div class="loaded" id="loaded" role="region" aria-label="Loaded playlist" hidden>
+            <div class="loaded-name"><span class="loaded-kicker">Loaded:</span> <span id="loadedName"></span></div>
+            <div class="loaded-note" id="loadedNote"></div>
+            <div class="loaded-actions">
+                <button class="loaded-btn" id="loadedBack" type="button"></button>
+                <button class="loaded-btn quiet" id="loadedStart" type="button">Start</button>
+            </div>
+        </div>
         <div class="list-wrap" id="listWrap" hidden>
             <div class="list-note" id="listNote" hidden></div>
             <ol class="songs" id="songs" aria-label="Songs in this playlist"></ol>

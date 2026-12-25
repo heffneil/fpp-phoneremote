@@ -60,7 +60,7 @@
 
     var el = {};
     ['app', 'playlistBtn', 'playlistName', 'state', 'stateText', 'repeatChip', 'repeatText', 'now', 'nowName',
-        'nowLeft', 'bar', 'barFill', 'listWrap', 'listNote', 'songs', 'nowPill', 'idle', 'startBtn', 'startText',
+        'nowLeft', 'bar', 'barFill', 'listWrap', 'listNote', 'songs', 'nowPill', 'upNext', 'loaded', 'loadedName', 'loadedNote', 'loadedBack', 'loadedStart', 'idle', 'startBtn', 'startText',
         'startNote', 'nextUp', 'message', 'messageTitle', 'messageBody', 'controls', 'prevBtn', 'nextBtn',
         'stopBtn', 'volBtn', 'volText', 'scrim', 'sheet', 'drawer', 'menuBtn', 'quick', 'quickToggle', 'toast'].forEach(function (id) {
         el[id] = $(id);
@@ -76,6 +76,8 @@
         mode: 'connecting',      // connecting | offline | running | idle | other
         where: { ok: false, reason: 'no-list', offset: 0, currentItem: 0 },
         list: null,              // { name, data, fetchedAt }
+        loaded: null,            // { name, list, failed }: a playlist being looked at, not played
+        waiting: null,           // lib.waitFor(): the song sent to play next
         listLoading: '',
         listFailed: '',
         rows: {},                // item -> { song, el }
@@ -168,6 +170,7 @@
                 state.connected = true;
                 state.heard = true;
                 state.view = lib.describeStatus(status);
+                watchWaiting();
                 if (state.view.volume !== null && Date.now() - state.volumeTouchedAt > 2500) {
                     state.volume = state.view.volume;
                 }
@@ -237,40 +240,46 @@
 
     // Reads the playlist file, and any playlists nested inside it, so that
     // positions can be counted the way FPP counts them once it has loaded it.
+    async function readList(name) {
+        var main = await fetchPlaylist(name);
+        if (!main || typeof main !== 'object') {
+            throw new Error('bad playlist');
+        }
+        if (!main.name) {
+            main.name = name;
+        }
+        var subs = {};
+        subs[name] = main;
+        var queue = nestedNames(main);
+        var fetched = 0;
+        while (queue.length && fetched < MAX_NESTED_FETCHES) {
+            var next = queue.shift();
+            if (subs[next] !== undefined) {
+                continue;
+            }
+            fetched++;
+            try {
+                subs[next] = await fetchPlaylist(next);
+                queue = queue.concat(nestedNames(subs[next]));
+            } catch (e) {
+                subs[next] = null; // reported by buildSongList as a missing playlist
+            }
+        }
+        Object.keys(subs).forEach(function (key) {
+            if (subs[key] === null) {
+                delete subs[key];
+            }
+        });
+        return { name: name, data: lib.buildSongList(main, subs), fetchedAt: Date.now() };
+    }
+
+    // The list of the playlist that is playing. A playlist that is only being looked at
+    // is kept apart, in state.loaded, so nothing that follows the show can mix them up.
     async function loadList(name) {
         state.listLoading = name;
         state.listFailed = '';
         try {
-            var main = await fetchPlaylist(name);
-            if (!main || typeof main !== 'object') {
-                throw new Error('bad playlist');
-            }
-            if (!main.name) {
-                main.name = name;
-            }
-            var subs = {};
-            subs[name] = main;
-            var queue = nestedNames(main);
-            var fetched = 0;
-            while (queue.length && fetched < MAX_NESTED_FETCHES) {
-                var next = queue.shift();
-                if (subs[next] !== undefined) {
-                    continue;
-                }
-                fetched++;
-                try {
-                    subs[next] = await fetchPlaylist(next);
-                    queue = queue.concat(nestedNames(subs[next]));
-                } catch (e) {
-                    subs[next] = null; // reported by buildSongList as a missing playlist
-                }
-            }
-            Object.keys(subs).forEach(function (key) {
-                if (subs[key] === null) {
-                    delete subs[key];
-                }
-            });
-            state.list = { name: name, data: lib.buildSongList(main, subs), fetchedAt: Date.now() };
+            state.list = await readList(name);
             state.needsCenter = true;
         } catch (e) {
             state.listFailed = name;
@@ -278,6 +287,34 @@
             state.listLoading = '';
         }
         safeRender();
+    }
+
+    // Load: show a playlist's songs. Nothing is sent to the player.
+    async function openLoaded(name) {
+        if (lib.isShow(state.view, name)) {
+            closeLoaded();
+            return;
+        }
+        var loaded = { name: name, list: null, failed: false };
+        state.loaded = loaded;
+        safeRender();
+        try {
+            loaded.list = await readList(name);
+        } catch (e) {
+            loaded.failed = true;
+        }
+        safeRender();
+    }
+
+    function closeLoaded() {
+        state.loaded = null;
+        state.needsCenter = true;
+        state.lastUserScroll = 0;
+        safeRender();
+    }
+
+    function shownList() {
+        return state.loaded ? state.loaded.list : state.list;
     }
 
     // Fetch the list for what is playing, and again when it no longer matches
@@ -375,6 +412,8 @@
             return;
         }
         el.nowName.textContent = nowLabel();
+        el.upNext.hidden = !state.waiting;
+        el.upNext.textContent = state.waiting ? 'Up next: ' + state.waiting.song.label : '';
         el.nowLeft.textContent = lib.formatClock(view.remaining) + ' left';
         var pct = Math.round(view.progress * 1000) / 10;
         if (pct < state.lastPct - 1) {
@@ -391,10 +430,12 @@
     }
 
     function buildRows() {
-        var list = currentList();
+        var shown = shownList();
+        var list = shown ? shown.data : null;
         el.songs.textContent = '';
+        el.songs.scrollTop = 0;
         state.rows = {};
-        state.builtFor = state.list;
+        state.builtFor = shown;
         if (!list) {
             return;
         }
@@ -418,11 +459,24 @@
         });
     }
 
+    // In a loaded playlist a row is lit only while one of its own songs has been put
+    // into the show.
+    function loadedItem() {
+        var view = state.view;
+        var list = state.loaded.list;
+        if (state.mode !== 'running' || !view.parent || !list || view.playlist !== state.loaded.name) {
+            return 0;
+        }
+        var where = lib.reconcile(view, list.data);
+        return where.ok ? where.currentItem : 0;
+    }
+
     function paintRows() {
-        var current = state.where.ok ? state.where.currentItem : 0;
-        var inserted = state.view.parent !== '';
+        var loaded = state.loaded !== null;
+        var current = loaded ? loadedItem() : (state.where.ok ? state.where.currentItem : 0);
+        var inserted = loaded || state.view.parent !== '';
         var list = currentList();
-        el.songs.classList.toggle('static', inserted || !list || !list.jumpable);
+        el.songs.classList.toggle('static', !loaded && (inserted || !list || !list.jumpable));
         Object.keys(state.rows).forEach(function (item) {
             var row = state.rows[item];
             var rowState = lib.rowState(row.song, current, inserted);
@@ -437,6 +491,12 @@
 
     function listNoteText() {
         var view = state.view;
+        if (state.loaded) {
+            if (!state.loaded.list) {
+                return state.loaded.failed ? 'Could not load the song list.' : 'Loading songs…';
+            }
+            return state.loaded.list.data.songs.length === 0 ? 'This playlist has no songs.' : '';
+        }
         if (!state.list || state.list.name !== view.playlist) {
             return state.listFailed === view.playlist ? 'Could not load the song list.' : 'Loading songs…';
         }
@@ -458,12 +518,29 @@
         return '';
     }
 
-    function renderList() {
-        el.listWrap.hidden = state.mode !== 'running';
-        if (state.mode !== 'running') {
+    // The bar over a loaded playlist: what it is, that it is not playing, the way back.
+    function renderLoaded() {
+        var show = state.loaded !== null && (state.mode === 'running' || state.mode === 'idle');
+        el.loaded.hidden = !show;
+        if (!show) {
             return;
         }
-        if (state.builtFor !== state.list) {
+        var running = state.mode === 'running';
+        el.loadedName.textContent = state.loaded.name;
+        el.loadedNote.textContent = lib.loadedNote(state.view, state.loaded.name);
+        el.loadedBack.textContent = running ? 'Back to ' + lib.pickerDefault(state.view, 'the show') : 'Close';
+        el.loadedBack.classList.toggle('quiet', !running);
+        el.loadedStart.classList.toggle('quiet', running);
+        el.loadedStart.disabled = running && state.view.parent === state.loaded.name;
+    }
+
+    function renderList() {
+        var show = state.mode === 'running' || (state.mode === 'idle' && state.loaded !== null);
+        el.listWrap.hidden = !show;
+        if (!show) {
+            return;
+        }
+        if (state.builtFor !== shownList()) {
             buildRows();
         }
         paintRows();
@@ -471,11 +548,15 @@
         el.listNote.hidden = note === '';
         el.listNote.textContent = note;
         el.listNote.classList.toggle('info', note !== '' && note === lib.insertNote(state.view));
-        followCurrent(false);
+        if (state.loaded) {
+            el.nowPill.hidden = true;
+        } else {
+            followCurrent(false);
+        }
     }
 
     function renderIdle() {
-        var show = state.mode === 'idle';
+        var show = state.mode === 'idle' && !state.loaded;
         el.idle.hidden = !show;
         if (!show) {
             return;
@@ -549,14 +630,24 @@
             ? lib.reconcile(view, list)
             : { ok: false, reason: 'no-list', offset: 0, currentItem: 0 };
 
+        // Once the loaded playlist is the show itself there is nothing left to go back to.
+        if (state.loaded && state.mode === 'running' && lib.isShow(view, state.loaded.name)) {
+            state.loaded = null;
+            state.needsCenter = true;
+        }
+
         renderHeader();
         renderNow();
+        renderLoaded();
         renderList();
         renderIdle();
         renderMessage();
         renderControls();
 
-        if ((state.sheet === 'stop' || state.sheet === 'jump') && state.mode !== 'running') {
+        if ((state.sheet === 'stop' || state.sheet === 'jump' || state.sheet === 'insert') && state.mode !== 'running') {
+            closeSheet();
+        }
+        if (state.sheet === 'startFrom' && state.mode !== 'idle') {
             closeSheet();
         }
         if (state.sheet === 'volume') {
@@ -611,7 +702,7 @@
     }
 
     function updatePill() {
-        var row = state.mode === 'running' && state.where.ok ? state.rows[state.where.currentItem] : null;
+        var row = state.mode === 'running' && !state.loaded && state.where.ok ? state.rows[state.where.currentItem] : null;
         if (!row) {
             el.nowPill.hidden = true;
             return;
@@ -767,6 +858,7 @@
                 clearTimeout(timer);
                 holdCleanup = null;
                 closeSheet();
+                state.waiting = null; // ends with the level it was waiting on
                 act(lib.stopRequest('now'), lib.stopNowText(state.view).done);
                 return;
             }
@@ -871,12 +963,19 @@
             case 'changed':
             case 'mismatch': return 'The playlist changed since it was loaded. Refreshing the list…';
             case 'before-start': return 'That song is before the point this playlist was started from.';
+            case 'stopping': return 'The show is stopping after this song, so nothing can be added.';
+            case 'already-playing': return 'Something has started playing. Tap the song again.';
+            case 'nested': return 'That song is inside another playlist. Load that one to start from it.';
             case 'no-list': return 'The song list has not loaded yet.';
             default: return 'Cannot jump right now.';
         }
     }
 
     function onRowTap(song) {
+        if (state.loaded) {
+            onLoadedTap(song);
+            return;
+        }
         if (state.mode !== 'running') {
             return;
         }
@@ -946,25 +1045,191 @@
             return;
         }
         if (await act(plan.request, 'Jumping to ' + song.label + '…')) {
+            waitingMoved();
             verifyJump(song, 0);
         }
     }
 
     // FPP can end up somewhere other than asked (a change of repeat in between, say).
     // Say so rather than leaving the show on the wrong song unnoticed.
-    function verifyJump(song, attempt) {
+    // `started` is the list a song was started from, when it was not the one playing.
+    function verifyJump(song, attempt, started) {
         setTimeout(async function () {
             await poll();
-            var list = currentList();
+            var list = started || currentList();
             if (list && lib.landedOn(state.view, list, song)) {
                 return;
             }
             if (attempt < 1) {
-                verifyJump(song, attempt + 1);
+                verifyJump(song, attempt + 1, started);
                 return;
             }
             toast('FPP did not land on ' + song.label + '. It is on ' + nowLabel() + '.');
         }, attempt === 0 ? 1500 : 2500);
+    }
+
+    // -- a song in a loaded playlist --
+
+    function onLoadedTap(song) {
+        var plan = state.mode === 'running'
+            ? lib.insertRequest(state.view, song, 'next')
+            : lib.startFromRequest(state.view, state.loaded.list.data, song, state.repeat, settings.scheduleProtected);
+        if (!plan.ok) {
+            toast(refusal(plan.reason));
+            return;
+        }
+        if (state.mode === 'running') {
+            openInsertSheet(song);
+        } else {
+            openStartFromSheet(song);
+        }
+        state.picked = song.item;
+        paintRows();
+    }
+
+    function openInsertSheet(song) {
+        var show = lib.pickerDefault(state.view, 'the show');
+        openSheet('insert', function (sheet) {
+            sheet.appendChild(h('div', 'sheet-kicker', 'Play from ' + state.loaded.name));
+            sheet.appendChild(h('div', 'sheet-song', song.label));
+            sheet.appendChild(h('div', 'sheet-body', 'Plays this one song. ' + show + ' carries on afterwards.'));
+            if (state.waiting) {
+                sheet.appendChild(h('div', 'sheet-notice', state.waiting.song.label + ' is up next. Only one song can wait, so this one takes its place.'));
+            }
+            sheet.appendChild(bigButton('Play next', 'primary', function () {
+                confirmInsert(song, 'next');
+            }, 'When the song that is on ends'));
+            sheet.appendChild(bigButton('Play now', '', function () {
+                confirmInsert(song, 'now');
+            }, 'Pauses the song that is on, then picks it up again'));
+            sheet.appendChild(cancelButton());
+        });
+    }
+
+    function openStartFromSheet(song) {
+        openSheet('startFrom', function (sheet) {
+            sheet.appendChild(h('div', 'sheet-kicker', 'Start ' + state.loaded.name + ' at'));
+            sheet.appendChild(h('div', 'sheet-song', song.label));
+            var go = bigButton('Play from here', 'primary', function () {
+                confirmStartFrom(song);
+            }, lib.startNote(state.repeat));
+            sheet.appendChild(go);
+            sheet.appendChild(cancelButton());
+        });
+    }
+
+    // FPP is told a row number, not a name, so the playlist is read again right before
+    // sending, along with the status. Resolves null, having said why, when either says no.
+    async function freshLoaded(song) {
+        var loaded = state.loaded;
+        closeSheet();
+        if (!loaded) {
+            return null;
+        }
+        var fresh;
+        try {
+            fresh = await readList(loaded.name);
+        } catch (e) {
+            toast('Could not reach the player. Try again.');
+            return null;
+        }
+        if (!(await poll())) {
+            toast('Could not reach the player. Try again.');
+            return null;
+        }
+        var same = lib.sameSong(fresh.data, song);
+        if (!same) {
+            if (state.loaded === loaded) {
+                loaded.list = fresh;
+                safeRender();
+            }
+            toast('That playlist was changed. The list is fresh now, so tap the song again.');
+            return null;
+        }
+        return { list: fresh.data, song: same };
+    }
+
+    async function confirmInsert(song, when) {
+        var fresh = await freshLoaded(song);
+        if (!fresh) {
+            return;
+        }
+        var plan = lib.insertRequest(state.view, fresh.song, when);
+        if (!plan.ok) {
+            toast(refusal(plan.reason));
+            return;
+        }
+        var wait = lib.waitFor(state.view, fresh.song);
+        if (await act(plan.request, when === 'now' ? 'Playing ' + song.label + '…' : song.label + ' is up next.')) {
+            state.waiting = wait;
+            safeRender();
+        }
+    }
+
+    async function confirmStartFrom(song) {
+        var fresh = await freshLoaded(song);
+        if (!fresh) {
+            return;
+        }
+        var plan = lib.startFromRequest(state.view, fresh.list, fresh.song, state.repeat, settings.scheduleProtected);
+        if (!plan.ok) {
+            toast(refusal(plan.reason));
+            return;
+        }
+        if (await act(plan.request, 'Starting at ' + song.label + '…')) {
+            verifyJump(fresh.song, 0, fresh.list);
+        }
+    }
+
+    // FPP does not say what is waiting, so the page watches what comes on instead.
+    function watchWaiting() {
+        if (!state.waiting) {
+            return;
+        }
+        var outcome = lib.waitOutcome(state.waiting, state.view);
+        if (outcome === 'waiting') {
+            return;
+        }
+        var label = state.waiting.song.label;
+        state.waiting = null;
+        if (outcome === 'missed') {
+            toast('Another request went ahead of ' + label + ', so it did not play. Tap it again to try again.');
+        }
+    }
+
+    function waitingMoved() {
+        if (state.waiting) {
+            state.waiting.moved = true;
+        }
+    }
+
+    function startPlaylist(name) {
+        state.selected = name;
+        store('playlist', name);
+        state.loaded = null;
+        state.waiting = null;
+        act(lib.startRequest(name, state.repeat, settings.scheduleProtected), 'Starting ' + name + '…');
+        safeRender();
+    }
+
+    // Start on the bar of a loaded playlist. Over a running show it asks first.
+    function startLoaded() {
+        var name = state.loaded.name;
+        if (state.mode !== 'running') {
+            startPlaylist(name);
+            return;
+        }
+        var show = lib.pickerDefault(state.view, 'the show');
+        openSheet('jump', function (sheet) {
+            sheet.appendChild(h('div', 'sheet-kicker', 'Start'));
+            sheet.appendChild(h('div', 'sheet-song', name));
+            sheet.appendChild(h('div', 'sheet-notice', 'Stops ' + show + ' now and plays this playlist instead. To add just one song, tap the song.'));
+            sheet.appendChild(bigButton('Stop ' + show + ' and start', 'danger', function () {
+                closeSheet();
+                startPlaylist(name);
+            }, lib.startNote(state.repeat)));
+            sheet.appendChild(cancelButton());
+        });
     }
 
     // -- picker --
@@ -981,13 +1246,13 @@
 
     function openPickerSheet() {
         var running = state.mode === 'running';
-        var pending = running ? lib.pickerDefault(state.view, '') : idleName();
+        var pending = state.loaded ? state.loaded.name : (running ? lib.pickerDefault(state.view, '') : idleName());
 
         openSheet('picker', function (sheet) {
             sheet.appendChild(h('div', 'sheet-title', 'Playlists'));
             if (running) {
                 sheet.appendChild(h('div', 'sheet-body',
-                    'Starting another playlist stops ' + lib.pickerDefault(state.view, '') + ' now.'));
+                    'Load only shows the songs. Start stops ' + lib.pickerDefault(state.view, '') + ' now.'));
             }
             var listBox = h('ul', 'picker-list');
             listBox.appendChild(h('li', 'picker-empty', 'Loading…'));
@@ -1011,13 +1276,21 @@
                     return;
                 }
                 var name = pending;
-                state.selected = name;
-                store('playlist', name);
                 closeSheet();
-                act(lib.startRequest(name, state.repeat, settings.scheduleProtected), 'Starting ' + name + '…');
-                safeRender();
+                startPlaylist(name);
             });
-            sheet.appendChild(start);
+            var load = bigButton('Load', '', function () {
+                if (!pending) {
+                    return;
+                }
+                var name = pending;
+                closeSheet();
+                openLoaded(name);
+            }, 'See its songs');
+            var choices = h('div', 'load-start');
+            choices.appendChild(load);
+            choices.appendChild(start);
+            sheet.appendChild(choices);
             sheet.appendChild(cancelButton('Close'));
 
             var next = state.view.next;
@@ -1033,11 +1306,14 @@
 
             function paint() {
                 repeat.setAttribute('aria-checked', state.repeat ? 'true' : 'false');
-                var label = pending ? (running && pending === lib.pickerDefault(state.view, '') ? 'Restart ' : 'Start ') + pending : 'Choose a playlist';
+                var label = running && pending && pending === lib.pickerDefault(state.view, '') ? 'Restart' : 'Start';
                 start.textContent = '';
                 start.appendChild(h('span', '', label));
-                start.appendChild(h('span', 'sub', pending ? lib.startNote(state.repeat) : ''));
+                start.appendChild(h('span', 'sub', lib.startNote(state.repeat)));
+                start.setAttribute('aria-label', label + (pending ? ' ' + pending : ''));
+                load.setAttribute('aria-label', 'Load' + (pending ? ' ' + pending : ''));
                 start.disabled = !pending;
+                load.disabled = !pending;
                 Array.prototype.forEach.call(listBox.querySelectorAll('.pick'), function (button) {
                     var chosen = button.dataset.name === pending;
                     button.classList.toggle('chosen', chosen);
@@ -1097,8 +1373,10 @@
         }
     });
 
-    el.prevBtn.addEventListener('click', function () { act(lib.prevRequest()); });
-    el.nextBtn.addEventListener('click', function () { act(lib.nextRequest()); });
+    el.prevBtn.addEventListener('click', function () { waitingMoved(); act(lib.prevRequest()); });
+    el.nextBtn.addEventListener('click', function () { waitingMoved(); act(lib.nextRequest()); });
+    el.loadedBack.addEventListener('click', closeLoaded);
+    el.loadedStart.addEventListener('click', startLoaded);
     el.stopBtn.addEventListener('click', openStopSheet);
     el.volBtn.addEventListener('click', openVolumeSheet);
     el.playlistBtn.addEventListener('click', openPickerSheet);
@@ -1147,9 +1425,7 @@
         if (!name) {
             return;
         }
-        state.selected = name;
-        store('playlist', name);
-        act(lib.startRequest(name, state.repeat, settings.scheduleProtected), 'Starting ' + name + '…');
+        startPlaylist(name);
     });
 
     // ---- BigButtons shortcuts ----------------------------------------------------------------

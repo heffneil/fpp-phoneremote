@@ -96,8 +96,11 @@
         var position = 0;
         var jsonPosition = 0;
 
-        function walk(entries, section, depth) {
+        // `file` is the playlist the entries are written in; its rows count every
+        // entry across its sections, which is how FPP's insert commands count.
+        function walk(entries, section, depth, file) {
             (entries || []).forEach(function (entry) {
+                file.row++;
                 if (depth === 0) {
                     jsonPosition++;
                 }
@@ -110,8 +113,9 @@
                                 result.missingPlaylists.push(entry.name);
                             }
                         } else {
+                            var innerFile = { name: String(entry.name), row: 0 };
                             SECTIONS.forEach(function (s) {
-                                walk(inner[s[0]], section, nextDepth);
+                                walk(inner[s[0]], section, nextDepth, innerFile);
                             });
                         }
                     }
@@ -125,6 +129,7 @@
                 result.songs.push({
                     item: position,
                     jsonItem: depth === 0 ? jsonPosition : null,
+                    source: { playlist: file.name, row: file.row },
                     section: section,
                     type: entry.type,
                     raw: raw || '',
@@ -133,8 +138,9 @@
             });
         }
 
+        var outerFile = { name: result.name, row: 0 };
         SECTIONS.forEach(function (s) {
-            walk(playlist[s[0]], s[1], 0);
+            walk(playlist[s[0]], s[1], 0, outerFile);
         });
 
         var tags = findVendorTags(result.songs.map(function (song) { return song.raw; }));
@@ -234,6 +240,10 @@
     // have entries dropped from its end, so its position may say nothing. Then the
     // song is looked up by name. That is good enough to light a row, but not to
     // jump from: jumpRequest refuses during an insert.
+    function isPlaying(view, song) {
+        return (song.type === 'media' ? view.song : view.sequence) === song.raw;
+    }
+
     function reconcile(view, list) {
         if (!view.playlist) {
             return { ok: true, offset: 0, currentItem: 0 };
@@ -248,14 +258,11 @@
         if (offset < 0) {
             return { ok: false, reason: 'changed' };
         }
-        function isPlaying(song) {
-            return (song.type === 'media' ? view.song : view.sequence) === song.raw;
-        }
         var item = view.index + offset;
         var row = list.songs.find(function (song) { return song.item === item; });
-        var playing = row ? isPlaying(row) : !SONG_TYPES[view.entryType];
+        var playing = row ? isPlaying(view, row) : !SONG_TYPES[view.entryType];
         if (!playing) {
-            var named = view.parent ? list.songs.find(isPlaying) : null;
+            var named = view.parent ? list.songs.find(function (song) { return isPlaying(view, song); }) : null;
             if (named) {
                 return { ok: true, offset: 0, currentItem: named.item };
             }
@@ -386,6 +393,112 @@
     function landedOn(view, list, row) {
         var where = reconcile(view, list);
         return where.ok && where.currentItem === row.item;
+    }
+
+    // ---- a playlist that is loaded, not playing -----------------------------------
+    // Load shows a playlist's songs and sends nothing. A song picked from it while a
+    // show runs is inserted: FPP plays that one row and goes back to the show, which
+    // keeps its scheduled end. "Start Playlist At Item" would stop the show instead.
+
+    var INSERT_COMMANDS = {
+        next: 'Insert Playlist After Current',  // when the current song ends
+        now: 'Insert Playlist Immediate'        // pauses the current song, resumes it afterwards
+    };
+
+    function insertRequest(view, song, when) {
+        if (!Object.prototype.hasOwnProperty.call(INSERT_COMMANDS, when)) {
+            return { ok: false, reason: 'unknown' };
+        }
+        if (!RUNNING[view.state]) {
+            return { ok: false, reason: 'not-playing' };
+        }
+        // FPP drops a waiting insert when it stops after the song.
+        if (view.state === 'stopping') {
+            return { ok: false, reason: 'stopping' };
+        }
+        var from = song.source;
+        return {
+            ok: true,
+            request: {
+                method: 'POST',
+                url: 'api/command',
+                body: { command: INSERT_COMMANDS[when], args: [from.playlist, from.row, from.row, false] }
+            }
+        };
+    }
+
+    // With nothing playing, a loaded playlist starts at the song that was picked.
+    function startFromRequest(view, list, song, repeat, scheduleProtected) {
+        if (view.state !== 'idle') {
+            return { ok: false, reason: 'already-playing' };
+        }
+        if (song.jsonItem === null) {
+            return { ok: false, reason: 'nested' };
+        }
+        return { ok: true, request: startAtItem(list.name, song.jsonItem, repeat, scheduleProtected) };
+    }
+
+    // The song in a fresh copy of its list, or null when the playlist was edited and
+    // the row now holds something else.
+    function sameSong(list, song) {
+        return list.songs.find(function (s) {
+            return s.source.playlist === song.source.playlist && s.source.row === song.source.row &&
+                s.type === song.type && s.raw === song.raw;
+        }) || null;
+    }
+
+    // True when `name` is the show itself, not one song of it inserted into another.
+    function isShow(view, name) {
+        return RUNNING[view.state] === true && !view.parent && view.playlist === name;
+    }
+
+    function loadedNote(view, name) {
+        if (!RUNNING[view.state]) {
+            return 'Not playing. Nothing is on.';
+        }
+        if (view.parent === name) {
+            return 'A request is playing, then this one carries on.';
+        }
+        if (view.parent && view.playlist === name) {
+            return 'One song from here is on, then back to ' + view.parent + '.';
+        }
+        return 'Not playing. ' + pickerDefault(view, 'Another playlist') + ' is on.';
+    }
+
+    // A song inserted to play next. FPP keeps one waiting insert and does not report
+    // it, so a viewer's request that arrives later silently takes its place. The page
+    // remembers what it asked for and watches what comes on.
+    function songKey(view) {
+        return [view.parent, view.playlist, view.index, view.sequence, view.song].join('\n');
+    }
+
+    function waitFor(view, song) {
+        return { song: song, during: songKey(view), moved: false };
+    }
+
+    // 'waiting', 'on', 'missed' (something else came on) or 'dropped' (the show is
+    // ending). Set `moved` after Next, Previous or a jump: FPP keeps the insert waiting
+    // through those, so the wait carries over to the song they lead to.
+    function waitOutcome(wait, view) {
+        if (view.state === 'idle' || view.state === 'stopping') {
+            return 'dropped';
+        }
+        if (!RUNNING[view.state] || !view.onSong || view.sequence === 'Global Pause') {
+            return 'waiting';
+        }
+        if (view.parent && songKey(view) !== wait.during && isPlaying(view, wait.song)) {
+            return 'on';
+        }
+        var key = songKey(view);
+        if (key === wait.during) {
+            return 'waiting';
+        }
+        if (wait.moved) {
+            wait.moved = false;
+            wait.during = key;
+            return 'waiting';
+        }
+        return 'missed';
     }
 
     // ---- what the page shows ---------------------------------------------------
@@ -628,6 +741,13 @@
         volumeStep: volumeStep,
         volumeRequest: volumeRequest,
         startRequest: startRequest,
-        jumpRequest: jumpRequest
+        jumpRequest: jumpRequest,
+        insertRequest: insertRequest,
+        startFromRequest: startFromRequest,
+        sameSong: sameSong,
+        isShow: isShow,
+        loadedNote: loadedNote,
+        waitFor: waitFor,
+        waitOutcome: waitOutcome
     };
 });

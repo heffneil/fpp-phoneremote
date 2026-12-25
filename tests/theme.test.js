@@ -129,6 +129,7 @@ const pairs = [
     ['red-text', 'bg', TEXT, 'the offline state'],
     ['toast-text', 'toast', TEXT, 'the message that appears after a tap'],
     ['notice-text', ['notice-bg', 'sheet'], TEXT, 'the notice on a sheet'],
+    ['notice-text', 'sheet', TEXT, 'the note on a loaded playlist'],
     // iOS draws the status bar of a home-screen app in white over the page.
     ['#ffffff', 'status-bg', TEXT, 'the clock and battery of an iPhone, over the page'],
     ['blue-line', 'bg', PART, 'the focus ring'],

@@ -17,7 +17,9 @@
  *   - "Start Playlist At Item" jumps in place only when that playlist is already
  *     running with the same repeat setting; otherwise it stops and reloads;
  *   - a playlist inserted for one item holds only that item, names the playlist it
- *     goes back to in breadcrumbs, and "Stop Now" ends only the insert.
+ *     goes back to in breadcrumbs, and "Stop Now" ends only the insert;
+ *   - one insert can wait for the current item to end, and a later one replaces it;
+ *     Insert Playlist Immediate pauses the current item and resumes it afterwards.
  *
  * It is a model of those rules, not FPP. It proves the page sends what it should
  * and draws what it is given; it does not prove what a real player does.
@@ -226,6 +228,7 @@ function defaultState()
         'repeat' => 0,
         'entryStart' => 0.0,
         'parent' => null,          // the playlist an insert goes back to
+        'insert' => null,          // the one insert waiting for the current item to end
         'stop' => null,            // null | song | loop
         'volume' => 43,
         'skew' => 0.0,             // seconds added to the real clock by /tick
@@ -278,6 +281,7 @@ function setIdle(&$state)
     $state['repeat'] = 0;
     $state['stop'] = null;
     $state['parent'] = null;
+    $state['insert'] = null;
 }
 
 // Playlist::SetIdle: an insert hands back to its parent, which carries on with its
@@ -289,15 +293,31 @@ function endLevel(&$state, $t)
         setIdle($state);
         return;
     }
-    $state = array_merge($state, $parent, ['parent' => null]);
+    $elapsed = isset($parent['pausedAt']) ? $parent['pausedAt'] : null;
+    unset($parent['pausedAt']);
+    $state = array_merge($state, $parent);
+    if ($elapsed !== null) {
+        $state['entryStart'] = $t - $elapsed;   // Insert Playlist Immediate: pick up where it paused
+        return;
+    }
     finishEntry($state, $t);
 }
 
-// "Insert Playlist After Current" with the same start and end item (1-based), once
-// the current item has ended.
-function insertItem(&$state, $name, $item, $t)
+// The insert commands with the same start and end item (1-based). After Current waits
+// for the item to end (see finishEntry); Immediate passes how far the current item had
+// got, which is where it resumes. An insert that takes over from one that is ending
+// inherits its parent, as SwitchToInsertedPlaylist does.
+function insertItem(&$state, $name, $item, $t, $pausedAt = null)
 {
-    $state['parent'] = ['playlist' => $state['playlist'], 'entries' => $state['entries'], 'pos' => $state['pos'], 'repeat' => $state['repeat']];
+    $ending = $state['parent'] !== null && $pausedAt === null && $state['pos'] + 1 >= count($state['entries']);
+    if (!$ending) {
+        $level = ['playlist' => $state['playlist'], 'entries' => $state['entries'], 'pos' => $state['pos'], 'repeat' => $state['repeat'], 'parent' => $state['parent']];
+        if ($pausedAt !== null) {
+            $level['pausedAt'] = $pausedAt;
+        }
+        $state['parent'] = $level;
+    }
+    $state['insert'] = null;
     $state['playlist'] = $name;
     $state['entries'] = array_slice(loadEntries(playlistByName($name), $item - 1), 0, 1);
     $state['pos'] = 0;
@@ -334,6 +354,7 @@ function play(&$state, $name, $position, $repeat, $t)
         return 'in-place';
     }
     $state['parent'] = null;
+    $state['insert'] = null;
     $state['playlist'] = $name;
     $state['entries'] = loadEntries($pl, $position);
     $state['pos'] = 0;
@@ -358,6 +379,10 @@ function finishEntry(&$state, $tEnd)
 {
     if ($state['stop'] === 'song') {
         setIdle($state);
+        return;
+    }
+    if ($state['insert'] !== null) {
+        insertItem($state, $state['insert']['name'], $state['insert']['item'], $tEnd);
         return;
     }
     $entries = $state['entries'];
@@ -441,7 +466,10 @@ function statusJson($state, $t)
     ];
     if (isRunning($state) && isset($state['entries'][$state['pos']])) {
         if ($state['parent'] !== null) {
-            $out['breadcrumbs'] = [$state['parent']['playlist']];
+            for ($up = $state['parent'], $names = []; $up !== null; $up = $up['parent']) {
+                array_unshift($names, $up['playlist']);
+            }
+            $out['breadcrumbs'] = $names;
         }
         $entry = $state['entries'][$state['pos']];
         $length = entrySeconds($entry);
@@ -660,6 +688,22 @@ if (strpos($path, '/api/') === 0) {
                 $how = play($state, (string) $args[0], $item - 1, $repeat, $t);
                 logRequest($state, $method, $uri, $body, $how);
                 return $how === 'unknown-playlist' ? [404, ['error' => $how]] : [200, ['status' => 'OK', 'message' => 'Playlist Starting']];
+            }
+            if (($cmd === 'Insert Playlist After Current' || $cmd === 'Insert Playlist Immediate') && count($args) >= 3 && $args[1] === $args[2]) {
+                if (playlistByName((string) $args[0]) === null) {
+                    logRequest($state, $method, $uri, $body, 'unknown-playlist');
+                    return [200, ['status' => 'OK']];
+                }
+                if (!isRunning($state)) {
+                    play($state, (string) $args[0], (int) $args[1] - 1, 0, $t);
+                    $state['entries'] = array_slice($state['entries'], 0, 1);
+                } elseif ($cmd === 'Insert Playlist Immediate') {
+                    insertItem($state, (string) $args[0], (int) $args[1], $t, $t - $state['entryStart']);
+                } else {
+                    $state['insert'] = ['name' => (string) $args[0], 'item' => (int) $args[1]];
+                }
+                logRequest($state, $method, $uri, $body);
+                return [200, ['status' => 'OK', 'message' => 'Playlist Inserted']];
             }
             if (($cmd === 'Next Playlist Item' || $cmd === 'Prev Playlist Item') && count($args) === 0) {
                 stepItem($state, $cmd, $t);
