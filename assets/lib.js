@@ -398,7 +398,7 @@
     // ---- a playlist that is loaded, not playing -----------------------------------
     // Load shows a playlist's songs and sends nothing. A song picked from it while a
     // show runs is inserted: FPP plays that one row and goes back to the show, which
-    // keeps its scheduled end. "Start Playlist At Item" would stop the show instead.
+    // keeps its scheduled end. "Start Playlist At Item" would replace the show.
 
     var INSERT_COMMANDS = {
         next: 'Insert Playlist After Current',  // when the current song ends

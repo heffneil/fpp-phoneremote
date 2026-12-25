@@ -4,7 +4,7 @@
 // FPP's own rules, from Playlist.cpp and PlaylistCommands.cpp in 10.4:
 //   - "Insert Playlist After Current" and "Insert Playlist Immediate" take rows of the
 //     playlist FILE, start and end, counted from 1. The show carries on afterwards and
-//     keeps its scheduled end. "Start Playlist At Item" would stop the show for good.
+//     keeps its scheduled end. "Start Playlist At Item" would replace the show.
 //   - an insert waiting for the song to end sits in a single slot: a later one replaces it;
 //   - a show that is stopping after this song drops an insert that is waiting.
 const test = require('node:test');

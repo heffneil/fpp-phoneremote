@@ -181,7 +181,7 @@ A playlist started from this page is a manual start and has no scheduled end.
 
 ### One song from a loaded playlist
 
-`Start Playlist At Item` on another playlist stops the running show for good, so a
+`Start Playlist At Item` on another playlist replaces the running show, so a
 song picked from a loaded playlist is inserted instead. FPP plays that one row and
 goes back to the show, which keeps its scheduled end. The insert commands count rows
 of the playlist file, so the page reads the file again right before sending and
