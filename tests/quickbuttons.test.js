@@ -78,9 +78,8 @@ test('the page has a quick-button strip above the transport bar and the script f
     assert.match(app, /lib\.quickButtons\(/);
 });
 
-test('the strip scrolls sideways and stays out of sight when empty', () => {
+test('the strip stays out of sight when empty', () => {
     const css = read('assets/app.css');
-    assert.match(css, /\.quick\s*\{[^}]*overflow-x:\s*auto/);
     assert.match(css, /\.quick\[hidden\]\s*\{\s*display:\s*none/);
 });
 
@@ -93,10 +92,19 @@ test('quickButtonInk picks black or white text so a pale or dark button stays re
 
 // ---- stretch, and the flip-up / flip-down handle ------------------------------------------
 
-test('shortcut buttons share the full width when there are few, and still scroll when many', () => {
-    const css = read('assets/css/../app.css');
-    assert.match(css, /\.quick-btn\s*\{[^}]*flex:\s*1 0 auto/);
-    assert.match(css, /\.quick-btn\s*\{[^}]*min-width:\s*120px/);
+test('shortcut buttons sit two to a row, and an odd last one takes the whole row', () => {
+    const css = read('assets/app.css');
+    assert.match(css, /\.quick\s*\{[^}]*display:\s*grid/);
+    assert.match(css, /\.quick\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+    assert.match(css, /\.quick-btn:last-child:nth-child\(odd\)\s*\{[^}]*grid-column:\s*1 \/ -1/);
+});
+
+test('many shortcuts scroll inside the strip instead of pushing the song list off the page', () => {
+    const css = read('assets/app.css');
+    assert.match(css, /\.quick\s*\{[^}]*max-height:\s*40vh/);
+    assert.match(css, /\.quick\s*\{[^}]*overflow-y:\s*auto/);
+    // Without this, rows shrink to fit the capped strip and a long label spills out of its button.
+    assert.match(css, /\.quick\s*\{[^}]*grid-auto-rows:\s*max-content/);
 });
 
 test('the page has a handle above the strip that flips it up and down', () => {
