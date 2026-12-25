@@ -672,6 +672,11 @@
         return { method: 'POST', url: 'api/command', body: body, timeoutMs: QUICK_TIMEOUT_MS };
     }
 
+    // Up to two buttons share one row; more are split over two rows, the longer row on top.
+    function quickColumns(count) {
+        return count <= 2 ? count : Math.ceil(count / 2);
+    }
+
     // Only a plain hex colour is passed on to a style; anything else gets the CSS default.
     function quickButtonColor(value) {
         var m = /^#?([0-9a-fA-F]{6})$/.exec(String(value || ''));
@@ -718,6 +723,7 @@
         quickButtonRequest: quickButtonRequest,
         quickButtonColor: quickButtonColor,
         quickButtonInk: quickButtonInk,
+        quickColumns: quickColumns,
         tidyName: tidyName,
         findVendorTags: findVendorTags,
         buildSongList: buildSongList,

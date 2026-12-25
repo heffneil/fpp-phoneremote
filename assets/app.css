@@ -483,15 +483,16 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 
 /* ---- BigButtons shortcuts --------------------------------------------------------- */
 
-/* Two to a row. With many, the strip scrolls so the song list keeps most of the page. */
+/* Two rows at most, so the song list keeps most of the page. Buttons narrow as more are added,
+   down to a width that can still be read and tapped; past that the strip scrolls sideways. */
 .quick {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--quick-cols, 2), minmax(84px, 1fr));
     grid-auto-rows: max-content;
     gap: 8px;
     flex: none;
     max-height: 40vh;
-    overflow-y: auto;
+    overflow: auto;
     padding: 10px 12px 0;
     background: var(--surface);
     border-top: 1px solid var(--controls-line);
@@ -516,17 +517,19 @@ button:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px;
 .quick + .controls { border-top: 0; }
 .quick-btn {
     min-height: 56px;
-    padding: 6px 12px;
+    padding: 6px;
     border-radius: 14px;
     border: 1px solid var(--line-strong);
     background: var(--raised);
     color: var(--text);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
     overflow-wrap: anywhere;
 }
-/* An odd one out, or a single button, fills the row instead of leaving a hole beside it. */
-.quick-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* An odd one out is double width instead of leaving a hole beside it. */
+.quick-btn:last-child:nth-child(odd):not(:first-child) { grid-column: span 2; }
 .quick-btn:active:not(:disabled) { filter: var(--press-ctl); }
 .quick-btn:disabled { opacity: 0.45; }
 
