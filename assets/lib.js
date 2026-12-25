@@ -180,6 +180,12 @@
         return String(text).replace(/\s+/g, ' ').replace(/ - \(.*\)$/, '').trim();
     }
 
+    // FPP lists the playlists an inserted one goes back to, outermost first. It
+    // leaves the field out when nothing was inserted.
+    function innermost(breadcrumbs) {
+        return Array.isArray(breadcrumbs) && breadcrumbs.length ? String(breadcrumbs[breadcrumbs.length - 1]) : '';
+    }
+
     // Turns GET api/fppd/status into the few things the page draws from.
     function describeStatus(status) {
         var s = status || {};
@@ -199,6 +205,7 @@
         return {
             state: state,
             playlist: String(cp.playlist || ''),
+            parent: innermost(s.breadcrumbs),
             index: Math.max(0, Math.trunc(toNumber(cp.index))),
             count: Math.max(0, Math.trunc(toNumber(cp.count))),
             entryType: String(cp.type || ''),
@@ -222,6 +229,11 @@
     // checked against the row at that position: a playlist edited since it was
     // fetched is noticed here instead of the wrong row being highlighted, or the
     // wrong song being jumped to.
+    //
+    // A playlist inserted into the running show (a Remote Falcon request) can also
+    // have entries dropped from its end, so its position may say nothing. Then the
+    // song is looked up by name. That is good enough to light a row, but not to
+    // jump from: jumpRequest refuses during an insert.
     function reconcile(view, list) {
         if (!view.playlist) {
             return { ok: true, offset: 0, currentItem: 0 };
@@ -236,10 +248,17 @@
         if (offset < 0) {
             return { ok: false, reason: 'changed' };
         }
+        function isPlaying(song) {
+            return (song.type === 'media' ? view.song : view.sequence) === song.raw;
+        }
         var item = view.index + offset;
         var row = list.songs.find(function (song) { return song.item === item; });
-        var playing = row ? (row.type === 'media' ? view.song : view.sequence) === row.raw : !SONG_TYPES[view.entryType];
+        var playing = row ? isPlaying(row) : !SONG_TYPES[view.entryType];
         if (!playing) {
+            var named = view.parent ? list.songs.find(isPlaying) : null;
+            if (named) {
+                return { ok: true, offset: 0, currentItem: named.item };
+            }
             return { ok: false, reason: 'mismatch' };
         }
         return { ok: true, offset: offset, currentItem: item };
@@ -342,6 +361,11 @@
         if (!RUNNING[view.state]) {
             return { ok: false, reason: 'not-playing' };
         }
+        // FPP does not move within an inserted playlist: it would stop every level
+        // and start this one on its own, and the show would not come back.
+        if (view.parent) {
+            return { ok: false, reason: 'inserted' };
+        }
         if (!list.jumpable) {
             return { ok: false, reason: list.exact ? 'random' : 'incomplete' };
         }
@@ -380,12 +404,41 @@
     }
 
     // 'played' rows are dimmed. With no known position (currentItem 0) every row
-    // is 'upcoming', which is drawn plain.
-    function rowState(row, currentItem) {
-        if (row.item < currentItem) {
+    // is 'upcoming', which is drawn plain. So are the rows before an inserted song:
+    // the list was not played down to it.
+    function rowState(row, currentItem, inserted) {
+        if (row.item < currentItem && !inserted) {
             return 'played';
         }
         return row.item === currentItem ? 'current' : 'upcoming';
+    }
+
+    // The line above the list while an inserted playlist runs, or '' when none does.
+    function insertNote(view) {
+        if (!view.parent) {
+            return '';
+        }
+        return view.state === 'stopping'
+            ? 'Playing a request, then the show stops.'
+            : 'Playing a request, then back to ' + view.parent + '.';
+    }
+
+    // FPP's "Stop Now" ends only the innermost playlist. During an insert the show
+    // carries on, unless it was already stopping.
+    function stopNowText(view) {
+        if (view.parent && view.state !== 'stopping') {
+            return {
+                sub: 'Ends only this request, then ' + view.parent + ' carries on. Press and hold for 1 second',
+                done: 'Request ended. Going back to ' + view.parent + '.'
+            };
+        }
+        return { sub: 'Press and hold for 1 second', done: 'Stopped.' };
+    }
+
+    // The playlist the picker has chosen when it opens: the show itself, never the
+    // request list, since starting that would replace the show.
+    function pickerDefault(view, fallback) {
+        return view.parent || view.playlist || fallback;
     }
 
     // Extra lines for the jump sheet. The jump itself is always allowed; these
@@ -560,6 +613,9 @@
         landedOn: landedOn,
         formatClock: formatClock,
         rowState: rowState,
+        insertNote: insertNote,
+        stopNowText: stopNowText,
+        pickerDefault: pickerDefault,
         jumpNotice: jumpNotice,
         startNote: startNote,
         readSettings: readSettings,

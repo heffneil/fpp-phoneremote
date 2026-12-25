@@ -413,14 +413,16 @@
             el.songs.appendChild(li);
             state.rows[song.item] = { song: song, el: button };
         });
-        el.songs.classList.toggle('static', !list.jumpable);
     }
 
     function paintRows() {
         var current = state.where.ok ? state.where.currentItem : 0;
+        var inserted = state.view.parent !== '';
+        var list = currentList();
+        el.songs.classList.toggle('static', inserted || !list || !list.jumpable);
         Object.keys(state.rows).forEach(function (item) {
             var row = state.rows[item];
-            var rowState = lib.rowState(row.song, current);
+            var rowState = lib.rowState(row.song, current, inserted);
             row.el.className = 'row ' + rowState + (state.picked === row.song.item ? ' picked' : '');
             if (rowState === 'current') {
                 row.el.setAttribute('aria-current', 'true');
@@ -438,6 +440,9 @@
         var data = state.list.data;
         if (data.songs.length === 0) {
             return 'This playlist has no songs.';
+        }
+        if (view.parent) {
+            return lib.insertNote(view);
         }
         if (!data.jumpable) {
             return data.exact
@@ -462,6 +467,7 @@
         var note = listNoteText();
         el.listNote.hidden = note === '';
         el.listNote.textContent = note;
+        el.listNote.classList.toggle('info', note !== '' && note === lib.insertNote(state.view));
         followCurrent(false);
     }
 
@@ -552,6 +558,10 @@
         }
         if (state.sheet === 'volume') {
             paintVolume();
+        }
+        if (sheetRefs.stopNowSub) {
+            // A request can start or end while the sheet is open.
+            sheetRefs.stopNowSub.textContent = lib.stopNowText(view).sub;
         }
         wantList();
     }
@@ -740,7 +750,8 @@
 
     // "Stop now" ends the show on the spot, so it takes a deliberate hold.
     function holdButton() {
-        var button = bigButton('Stop now', 'danger', null, 'Press and hold for 1 second');
+        var button = bigButton('Stop now', 'danger', null, lib.stopNowText(state.view).sub);
+        sheetRefs.stopNowSub = button.querySelector('.sub');
         var fill = h('span', 'hold-fill');
         button.insertBefore(fill, button.firstChild);
         var hold = lib.createHold(HOLD_MS, function () { return performance.now(); });
@@ -753,7 +764,7 @@
                 clearTimeout(timer);
                 holdCleanup = null;
                 closeSheet();
-                act(lib.stopRequest('now'), 'Stopped.');
+                act(lib.stopRequest('now'), lib.stopNowText(state.view).done);
                 return;
             }
             frame = requestAnimationFrame(tick);
@@ -852,6 +863,7 @@
             case 'not-playing': return 'Nothing is playing.';
             case 'random': return 'Tap to jump is off for playlists that play in random order.';
             case 'incomplete': return 'This playlist includes another playlist that could not be read, so jumping is off.';
+            case 'inserted': return 'A request is playing. You can pick a song when it ends.';
             case 'other-playlist':
             case 'changed':
             case 'mismatch': return 'The playlist changed since it was loaded. Refreshing the list…';
@@ -966,13 +978,13 @@
 
     function openPickerSheet() {
         var running = state.mode === 'running';
-        var pending = running ? state.view.playlist : idleName();
+        var pending = running ? lib.pickerDefault(state.view, '') : idleName();
 
         openSheet('picker', function (sheet) {
             sheet.appendChild(h('div', 'sheet-title', 'Playlists'));
             if (running) {
                 sheet.appendChild(h('div', 'sheet-body',
-                    'Starting another playlist stops ' + state.view.playlist + ' now.'));
+                    'Starting another playlist stops ' + lib.pickerDefault(state.view, '') + ' now.'));
             }
             var listBox = h('ul', 'picker-list');
             listBox.appendChild(h('li', 'picker-empty', 'Loading…'));
@@ -1018,7 +1030,7 @@
 
             function paint() {
                 repeat.setAttribute('aria-checked', state.repeat ? 'true' : 'false');
-                var label = pending ? (running && pending === state.view.playlist ? 'Restart ' : 'Start ') + pending : 'Choose a playlist';
+                var label = pending ? (running && pending === lib.pickerDefault(state.view, '') ? 'Restart ' : 'Start ') + pending : 'Choose a playlist';
                 start.textContent = '';
                 start.appendChild(h('span', '', label));
                 start.appendChild(h('span', 'sub', pending ? lib.startNote(state.repeat) : ''));

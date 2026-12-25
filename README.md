@@ -76,6 +76,11 @@ every player for nothing.*
   sheet warns if a stop is waiting, or if the song is in the playlist's ending.
   A couple of seconds after a jump the page checks that the right song came on and
   says so if not.
+- **Knows when a request is playing.** While a playlist inserted into the show runs (a
+  Remote Falcon request, for example), the requested song is lit and a line above the
+  list says what the show goes back to. Tapping a song is off until it ends, because FPP
+  would replace the show with the request list. *Stop now* says that it ends only the
+  request; the other two stops end the show.
 - **Pick another playlist** from the name in the header, with a Repeat switch. The
   Start button says what it will do: *Runs until you stop it* or *Plays once, then
   stops*.

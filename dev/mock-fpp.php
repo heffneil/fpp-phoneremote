@@ -15,7 +15,9 @@
  *     own entries, before nesting is expanded), and index/count are then relative
  *     to what is left;
  *   - "Start Playlist At Item" jumps in place only when that playlist is already
- *     running with the same repeat setting; otherwise it stops and reloads.
+ *     running with the same repeat setting; otherwise it stops and reloads;
+ *   - a playlist inserted for one item holds only that item, names the playlist it
+ *     goes back to in breadcrumbs, and "Stop Now" ends only the insert.
  *
  * It is a model of those rules, not FPP. It proves the page sends what it should
  * and draws what it is given; it does not prove what a real player does.
@@ -23,7 +25,7 @@
  * Control routes (not FPP's):
  *   /requests                      what the page sent; status polls are only counted
  *   /reset                         back to idle, empty log, default settings
- *   /scenario?name=NAME            playing | idle | stopping | random | hostile | trimmed
+ *   /scenario?name=NAME            playing | idle | stopping | random | hostile | trimmed | request
  *                                  optional &advance=SECONDS to move into the show
  *   /tick?seconds=N                move the simulated clock forward
  *   /settings?UIStartedPlaylistsProtected=1&disableAudioVolumeSlider=1
@@ -116,6 +118,13 @@ function playlists()
         'Random Mix' => [
             'name' => 'Random Mix', 'repeat' => 0, 'loopCount' => 0, 'random' => 1,
             'mainPlaylist' => [e_both('Mix One'), e_both('Mix Two'), e_both('Mix Three'), e_both('Mix Four'), e_both('Mix Five')],
+        ],
+        'Requests' => [
+            'name' => 'Requests', 'repeat' => 0, 'loopCount' => 0, 'random' => 0,
+            'mainPlaylist' => [
+                e_both('VND - Jingle Rock'), e_both('VND - Snow Fall'), e_both('VND - Quiet Night'),
+                e_both('Carol of the Bells'), e_both('VND - Frost'), e_seq('Silent Night'),
+            ],
         ],
         'Solo' => [
             'name' => 'Solo', 'repeat' => 0, 'loopCount' => 0, 'random' => 0,
@@ -216,6 +225,7 @@ function defaultState()
         'pos' => 0,
         'repeat' => 0,
         'entryStart' => 0.0,
+        'parent' => null,          // the playlist an insert goes back to
         'stop' => null,            // null | song | loop
         'volume' => 43,
         'skew' => 0.0,             // seconds added to the real clock by /tick
@@ -267,6 +277,32 @@ function setIdle(&$state)
     $state['pos'] = 0;
     $state['repeat'] = 0;
     $state['stop'] = null;
+    $state['parent'] = null;
+}
+
+// Playlist::SetIdle: an insert hands back to its parent, which carries on with its
+// next item. Anything else goes idle.
+function endLevel(&$state, $t)
+{
+    $parent = $state['parent'];
+    if ($parent === null || $state['stop'] === 'song') {
+        setIdle($state);
+        return;
+    }
+    $state = array_merge($state, $parent, ['parent' => null]);
+    finishEntry($state, $t);
+}
+
+// "Insert Playlist After Current" with the same start and end item (1-based), once
+// the current item has ended.
+function insertItem(&$state, $name, $item, $t)
+{
+    $state['parent'] = ['playlist' => $state['playlist'], 'entries' => $state['entries'], 'pos' => $state['pos'], 'repeat' => $state['repeat']];
+    $state['playlist'] = $name;
+    $state['entries'] = array_slice(loadEntries(playlistByName($name), $item - 1), 0, 1);
+    $state['pos'] = 0;
+    $state['repeat'] = 0;
+    $state['entryStart'] = $t;
 }
 
 function entrySeconds($entry)
@@ -288,7 +324,7 @@ function play(&$state, $name, $position, $repeat, $t)
     if ($pl === null) {
         return 'unknown-playlist';
     }
-    if (isRunning($state) && $state['playlist'] === $name && $repeat === $state['repeat'] && $position >= 0 && !empty($state['entries'])) {
+    if (isRunning($state) && $state['parent'] === null && $state['playlist'] === $name && $repeat === $state['repeat'] && $position >= 0 && !empty($state['entries'])) {
         // Already running with the same repeat: jump inside what is loaded.
         $total = count($state['entries']);
         $state['pos'] = $position >= $total ? 0 : $position;
@@ -297,6 +333,7 @@ function play(&$state, $name, $position, $repeat, $t)
         $state['stop'] = null;
         return 'in-place';
     }
+    $state['parent'] = null;
     $state['playlist'] = $name;
     $state['entries'] = loadEntries($pl, $position);
     $state['pos'] = 0;
@@ -333,7 +370,7 @@ function finishEntry(&$state, $tEnd)
         $next = $mainStart;
     }
     if ($next >= $count) {
-        setIdle($state);
+        endLevel($state, $tEnd);
         return;
     }
     $state['pos'] = $next;
@@ -353,7 +390,7 @@ function stepItem(&$state, $name, $t)
         return false;
     }
     if ($to >= count($state['entries'])) {
-        setIdle($state);
+        endLevel($state, $t);
     } else {
         $state['pos'] = $to;
         $state['entryStart'] = $t;
@@ -403,6 +440,9 @@ function statusJson($state, $t)
         'next_playlist' => $state['next'],
     ];
     if (isRunning($state) && isset($state['entries'][$state['pos']])) {
+        if ($state['parent'] !== null) {
+            $out['breadcrumbs'] = [$state['parent']['playlist']];
+        }
         $entry = $state['entries'][$state['pos']];
         $length = entrySeconds($entry);
         $elapsed = max(0, min($length, (int) floor($t - $state['entryStart'])));
@@ -471,6 +511,12 @@ function scenario(&$state, $name, $advanceSeconds)
         case 'trimmed':
             // Started at file item 6 (the third main entry) the way FPP's own page can.
             play($state, 'Show', 5, 1, $now);
+            break;
+        case 'request':
+            // A viewer asked for item 5 of Requests while Show was playing.
+            play($state, 'Show', -1, 1, $now);
+            $state['pos'] = 3;
+            insertItem($state, 'Requests', 5, $now);
             break;
         case 'idle':
         default:
@@ -589,7 +635,7 @@ if (strpos($path, '/api/') === 0) {
         }
         if ($stopRoute) {
             if ($api === 'playlists/stop') {
-                setIdle($state);
+                endLevel($state, $t);
             } elseif (isRunning($state)) {
                 $state['status'] = $api === 'playlists/stopgracefully' ? 'stopping' : 'stoppingAfterLoop';
                 $state['stop'] = $api === 'playlists/stopgracefully' ? 'song' : 'loop';
