@@ -506,9 +506,9 @@
         return { method: 'POST', url: 'api/command', body: body, timeoutMs: QUICK_TIMEOUT_MS };
     }
 
-    // Up to two buttons share one row; more are split over two rows, the longer row on top.
+    // At most three across. Four go two and two, rather than three and a lone one.
     function quickColumns(count) {
-        return count <= 2 ? count : Math.ceil(count / 2);
+        return count === 4 ? 2 : Math.min(count, 3);
     }
 
     // Only a plain hex colour is passed on to a style; anything else gets the CSS default.
