@@ -92,22 +92,23 @@ test('quickButtonInk picks black or white text so a pale or dark button stays re
 
 // ---- stretch, and the flip-up / flip-down handle ------------------------------------------
 
-test('shortcuts split over two rows, and an odd last one is double width', () => {
+test('shortcuts sit at most three across, and a short last row is filled', () => {
     const css = read('assets/app.css');
     assert.match(css, /\.quick\s*\{[^}]*display:\s*grid/);
-    assert.match(css, /\.quick\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--quick-cols, 2\), minmax\(84px, 1fr\)\)/);
-    assert.match(css, /\.quick-btn:last-child:nth-child\(odd\):not\(:first-child\)\s*\{[^}]*grid-column:\s*span 2/);
+    assert.match(css, /\.quick\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--quick-cols, 2\), minmax\(0, 1fr\)\)/);
+    assert.match(css, /\.quick-btn:last-child:nth-child\(3n \+ 5\)\s*\{[^}]*grid-column:\s*span 2/);
+    assert.match(css, /\.quick-btn:last-child:nth-child\(3n \+ 7\)\s*\{[^}]*grid-column:\s*span 3/);
     assert.match(read('assets/app.js'), /'--quick-cols', lib\.quickColumns\(items\.length\)/);
 });
 
-test('quickColumns keeps one or two buttons in one row and splits more over two', () => {
-    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(lib.quickColumns), [1, 2, 2, 2, 3, 3, 4, 4, 5]);
+test('quickColumns goes up to three across, with four as two and two', () => {
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(lib.quickColumns), [1, 2, 3, 2, 3, 3, 3, 3, 3]);
 });
 
-test('many shortcuts scroll sideways inside the strip instead of pushing the song list off the page', () => {
+test('many shortcuts scroll inside the strip instead of pushing the song list off the page', () => {
     const css = read('assets/app.css');
     assert.match(css, /\.quick\s*\{[^}]*max-height:\s*40vh/);
-    assert.match(css, /\.quick\s*\{[^}]*overflow:\s*auto/);
+    assert.match(css, /\.quick\s*\{[^}]*overflow-y:\s*auto/);
     // Without this, rows shrink to fit the capped strip and a long label spills out of its button.
     assert.match(css, /\.quick\s*\{[^}]*grid-auto-rows:\s*max-content/);
 });
