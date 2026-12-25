@@ -330,8 +330,11 @@
         return state.selected || (state.view.next && state.view.next.playlist) || '';
     }
 
+    // From the list, not from the rows: when the playlist has just changed, the rows
+    // on the page are still the old one's until renderList builds the new ones.
     function songAt(item) {
-        return state.rows[item] ? state.rows[item].song : null;
+        var list = currentList();
+        return (list && list.songs.find(function (song) { return song.item === item; })) || null;
     }
 
     function nowLabel() {
