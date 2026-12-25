@@ -1183,6 +1183,7 @@
             });
             el.quick.appendChild(b);
         });
+        el.quick.style.setProperty('--quick-cols', lib.quickColumns(items.length));
         quickCount = items.length;
         el.quickToggle.hidden = items.length === 0;
         showQuick();
